@@ -1,0 +1,90 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { cloudflare } from "@cloudflare/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+const projectRoot = fileURLToPath(new URL(".", import.meta.url));
+const fromRoot = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+/** `<package version>+<short git SHA>`; the SHA comes from CI or the local checkout. */
+export function appVersion(): string {
+  const pkg = JSON.parse(readFileSync(fromRoot("./package.json"), "utf8")) as { version: string };
+  let sha = process.env.GITHUB_SHA?.slice(0, 7) ?? "";
+  if (!sha) {
+    try {
+      sha = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    } catch {
+      sha = "local";
+    }
+  }
+  return `${pkg.version}+${sha}`;
+}
+
+/** Only Inter 400 and Cinzel 600 are preloaded (§5.2.2, PERF-03: at most 2). */
+const PRELOADED_FONTS = ["inter-latin-400-normal", "cinzel-latin-600-normal"];
+
+function preloadFonts(): Plugin {
+  return {
+    name: "shelfdom:preload-fonts",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, ctx) {
+        if (!ctx.bundle) return [];
+        const files = Object.keys(ctx.bundle);
+        return PRELOADED_FONTS.flatMap((font) => {
+          const file = files.find((name) => name.includes(font) && name.endsWith(".woff2"));
+          return file
+            ? [
+                {
+                  tag: "link",
+                  attrs: {
+                    rel: "preload",
+                    href: `/${file}`,
+                    as: "font",
+                    type: "font/woff2",
+                    crossorigin: "",
+                  },
+                  injectTo: "head" as const,
+                },
+              ]
+            : [];
+        });
+      },
+    },
+  };
+}
+
+export default defineConfig({
+  root: fromRoot("./src/web"),
+  publicDir: fromRoot("./public"),
+  envDir: projectRoot,
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion()),
+  },
+  plugins: [
+    react(),
+    tailwindcss(),
+    cloudflare({ configPath: fromRoot("./wrangler.jsonc") }),
+    preloadFonts(),
+  ],
+  build: {
+    // The Cloudflare plugin writes dist/client (assets) and dist/shelfdom (Worker).
+    outDir: fromRoot("./dist"),
+    emptyOutDir: true,
+    // Client source maps are not published as static assets.
+    sourcemap: false,
+    assetsInlineLimit: 0,
+  },
+  environments: {
+    // Worker source maps are uploaded with the deploy (wrangler `upload_source_maps`).
+    shelfdom: { build: { sourcemap: true } },
+  },
+  server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
+});

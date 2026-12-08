@@ -1,0 +1,102 @@
+// Shelfdom Worker configuration (SPEC.md §8.4).
+// Top level = local development. `env.staging` = staging (§3.6).
+// Production is added once the domain is chosen (Q-01, §11.1).
+// Queues, cron triggers and rate-limiting bindings are added in the milestones
+// that first use them (M2 rate limits, M3 queues, M4/M5 crons), so no binding
+// exists without a handler behind it.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shelfdom",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shelfdom-db-local",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "upload_source_maps": true,
+  "vars": {
+    "APP_ENV": "development",
+    "APP_ORIGIN": "http://localhost:5173",
+    "APP_DOMAIN": "localhost:5173",
+    "LEGAL_TERMS_VERSION": "2026-12-01",
+    "LEGAL_PRIVACY_VERSION": "2026-12-01",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
+    "GEMINI_BASE_URL": "https://generativelanguage.googleapis.com",
+    "GEMINI_DAILY_REQUEST_BUDGET": "200",
+    "SCAN_DAILY_LIMIT_PER_USER": "5",
+    "OPEN_LIBRARY_BASE_URL": "https://openlibrary.org",
+    "OPEN_LIBRARY_CONTACT_EMAIL": "hello@example.com",
+    "COVERS_BASE_URL": "https://covers.openlibrary.org",
+    "WIKIPEDIA_BASE_URL": "https://en.wikipedia.org",
+    "RESEND_BASE_URL": "https://api.resend.com",
+    "EMAIL_FROM": "Shelfdom <hello@example.com>",
+    "EMAIL_DAILY_BUDGET": "90",
+    "CONTACT_MAILING_ADDRESS": "PO Box 0000, Toronto, ON  A1A 1A1",
+    "VAPID_PUBLIC_KEY": "",
+    "VAPID_SUBJECT": "mailto:hello@example.com",
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "QUEBEC_SIGNUPS_ENABLED": "false",
+    "AFFILIATE_ENABLED": "false",
+    "AFFILIATE_INDIGO_URL_TEMPLATE": "",
+    "AFFILIATE_KOBO_URL_TEMPLATE": "",
+    "AFFILIATE_AMAZON_TAG": "",
+    "SENTRY_DSN": "",
+    "ADMIN_EMAILS": "founder@example.com"
+  },
+  "env": {
+    "staging": {
+      "name": "shelfdom-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "shelfdom-db-staging",
+          "database_id": "<set at M2>",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": {
+        "APP_ENV": "staging",
+        // Replace <account> with the Cloudflare workers.dev subdomain when staging is
+        // created. Until then the Worker fails closed with CONFIG_INVALID (§6.8).
+        "APP_ORIGIN": "https://shelfdom-staging.<account>.workers.dev",
+        "APP_DOMAIN": "shelfdom-staging.<account>.workers.dev",
+        "LEGAL_TERMS_VERSION": "2026-12-01",
+        "LEGAL_PRIVACY_VERSION": "2026-12-01",
+        "GEMINI_MODEL": "gemini-3.5-flash-lite",
+        "GEMINI_BASE_URL": "https://generativelanguage.googleapis.com",
+        "GEMINI_DAILY_REQUEST_BUDGET": "200",
+        "SCAN_DAILY_LIMIT_PER_USER": "5",
+        "OPEN_LIBRARY_BASE_URL": "https://openlibrary.org",
+        "OPEN_LIBRARY_CONTACT_EMAIL": "hello@example.com",
+        "COVERS_BASE_URL": "https://covers.openlibrary.org",
+        "WIKIPEDIA_BASE_URL": "https://en.wikipedia.org",
+        "RESEND_BASE_URL": "https://api.resend.com",
+        "EMAIL_FROM": "Shelfdom <hello@example.com>",
+        "EMAIL_DAILY_BUDGET": "90",
+        "CONTACT_MAILING_ADDRESS": "PO Box 0000, Toronto, ON  A1A 1A1",
+        "VAPID_PUBLIC_KEY": "",
+        "VAPID_SUBJECT": "mailto:hello@example.com",
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+        "QUEBEC_SIGNUPS_ENABLED": "false",
+        "AFFILIATE_ENABLED": "false",
+        "AFFILIATE_INDIGO_URL_TEMPLATE": "",
+        "AFFILIATE_KOBO_URL_TEMPLATE": "",
+        "AFFILIATE_AMAZON_TAG": "",
+        "SENTRY_DSN": "",
+        "ADMIN_EMAILS": "founder@example.com"
+      }
+    }
+  }
+}

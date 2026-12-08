@@ -1,0 +1,20 @@
+# Weekly dependency updates (SPEC.md §6.12). Minor and patch updates are grouped
+# to keep pull requests few; majors arrive one by one for review.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Toronto
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Toronto

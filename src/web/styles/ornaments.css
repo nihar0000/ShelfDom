@@ -1,0 +1,97 @@
+/*
+ * Ornaments (SPEC.md §5.3): fleuron dividers, corner flourishes on featured cards,
+ * drop caps and wax seals. Purely decorative: every ornament element is
+ * aria-hidden, and gold-deco is never used for text.
+ */
+
+@layer components {
+  .fleuron {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--color-gold-deco);
+  }
+
+  .fleuron::before,
+  .fleuron::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--color-gold-deco));
+  }
+
+  .fleuron::after {
+    background: linear-gradient(to left, transparent, var(--color-gold-deco));
+  }
+
+  /* Featured cards: inner double rule plus corner flourishes. */
+  .card-featured {
+    position: relative;
+    outline: 1px solid var(--color-gold-deco);
+    outline-offset: -6px;
+    box-shadow:
+      inset 0 0 0 1px var(--color-border),
+      var(--shadow-2);
+  }
+
+  .card-featured::before,
+  .card-featured::after {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-color: var(--color-gold-deco);
+    border-style: solid;
+    pointer-events: none;
+  }
+
+  .card-featured::before {
+    top: 10px;
+    left: 10px;
+    border-width: 2px 0 0 2px;
+    border-top-left-radius: 6px;
+  }
+
+  .card-featured::after {
+    right: 10px;
+    bottom: 10px;
+    border-width: 0 2px 2px 0;
+    border-bottom-right-radius: 6px;
+  }
+
+  /* Three-line Cinzel drop cap (Tales). */
+  .drop-cap::first-letter {
+    float: left;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--text-lg--line-height) * 3 * 0.92);
+    line-height: 0.85;
+    margin: 0.08em 0.1em 0 0;
+    color: var(--color-primary);
+  }
+
+  /* Wax seal: a raised oxblood (candle gold in the dark theme) disc. */
+  .wax-seal {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 9999px;
+    color: var(--color-on-primary);
+    background:
+      radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.22), transparent 45%),
+      var(--color-primary);
+    box-shadow:
+      inset 0 -3px 6px rgb(0 0 0 / 0.25),
+      inset 0 2px 4px rgb(255 255 255 / 0.15),
+      var(--shadow-2);
+  }
+
+  .wax-seal::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 9999px;
+    border: 1.5px dashed rgb(255 255 255 / 0.35);
+    pointer-events: none;
+  }
+}

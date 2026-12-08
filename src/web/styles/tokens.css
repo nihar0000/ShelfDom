@@ -1,0 +1,151 @@
+/*
+ * Design tokens (SPEC.md §5.2), exposed to Tailwind 4 through @theme.
+ * Light theme "Parchment" is the default; dark theme "Candlelight" swaps values
+ * under [data-theme="dark"]. `public/theme-init.js` sets data-theme before first
+ * paint, resolving the "system" choice from prefers-color-scheme.
+ * `scripts/check-contrast.ts` parses this file: keep one declaration per line.
+ */
+
+@theme {
+  /* Only Shelfdom tokens: Tailwind's default palette is switched off. */
+  --color-*: initial;
+
+  /* §5.2.1 Colour, light ("Parchment") */
+  --color-bg: #f6efdf;
+  --color-surface: #fffbf2;
+  --color-surface-2: #efe4cc;
+  --color-ink: #2a1f16;
+  --color-ink-muted: #5a4836;
+  --color-ink-subtle: #6e5a45;
+  --color-primary: #7b1e2b;
+  --color-primary-hover: #621722;
+  --color-on-primary: #fff8ec;
+  --color-accent: #2f5141;
+  --color-on-accent: #fff8ec;
+  --color-link: #7b1e2b;
+  --color-gold: #8a6516;
+  --color-gold-deco: #b8892b;
+  --color-border: #d9c9a8;
+  --color-border-strong: #8c7457;
+  --color-focus: #1d3f73;
+  --color-success: #2e6b3f;
+  --color-warning: #8a5a00;
+  --color-danger: #a3211f;
+  --color-info: #1d4f7a;
+
+  /* Crest tier shield fills (§5.2.1); identical in both themes. */
+  --color-tier-squire: #7a5c3e;
+  --color-tier-knight: #56636f;
+  --color-tier-baron: #2f5141;
+  --color-tier-duke: #1d3f73;
+  --color-tier-sovereign: #8a6516;
+
+  /* §5.2.2 Typography */
+  --font-display: "Cinzel", "Cinzel Fallback", "Times New Roman", serif;
+  --font-reading: "EB Garamond", "EB Garamond Fallback", "Times New Roman", serif;
+  --font-sans: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 3.25rem;
+
+  /* §5.2.3 Space (4 px base), shape, depth, motion */
+  --spacing: 0.25rem;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 20px;
+  --shadow-1: 0 1px 2px rgb(42 31 22 / 0.08);
+  --shadow-2: 0 4px 12px rgb(42 31 22 / 0.1);
+  --shadow-3: 0 12px 32px rgb(42 31 22 / 0.14);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* §5.2.4 Breakpoints (sm, md, lg, xl match Tailwind's defaults) */
+  --breakpoint-xs: 480px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+}
+
+:root {
+  color-scheme: light;
+  /* Z-index scale (§5.2.3) */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-tabs: 30;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  /* Motion (§5.2.3) */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  /* Parchment grain strength (§5.2.3) */
+  --grain-opacity: 0.04;
+  /* Reading width cap (§5.2.4) */
+  --reading-width: 68ch;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --grain-opacity: 0.02;
+
+  /* §5.2.1 Colour, dark ("Candlelight") */
+  --color-bg: #1a140f;
+  --color-surface: #241c15;
+  --color-surface-2: #2e241b;
+  --color-ink: #f2e8d5;
+  --color-ink-muted: #cdbb9c;
+  --color-ink-subtle: #b3a083;
+  --color-primary: #e0a64b;
+  --color-primary-hover: #ebb866;
+  --color-on-primary: #1a140f;
+  --color-accent: #8fbf9f;
+  --color-on-accent: #1a140f;
+  --color-link: #f0c27a;
+  --color-gold: #e0a64b;
+  --color-gold-deco: #c9953e;
+  --color-border: #3d3125;
+  --color-border-strong: #8a7559;
+  --color-focus: #9ec1f2;
+  --color-success: #7cc48f;
+  --color-warning: #e6b450;
+  --color-danger: #f08a84;
+  --color-info: #8ec0ec;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="dark"] {
+    --grain-opacity: 0;
+  }
+}
