@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BookMarked,
   Camera,
@@ -9,12 +10,33 @@ import {
   Tags,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { useEffect } from "react";
+import { Link, useNavigate } from "react-router";
 import { buttonClasses } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Divider } from "../components/ui/divider.tsx";
 import { usePageTitle } from "../hooks/use-page-title.ts";
 import { t } from "../i18n/t.ts";
+
+/** Hand-drawn hint arrow curling up towards the shelf (§5.3). Decorative. */
+function HintArrow() {
+  return (
+    <svg
+      viewBox="0 0 48 40"
+      className="h-8 w-10 shrink-0 text-gold-deco"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M44 34c-9 1.6-19-.4-25.6-6.3C12.6 22.6 9.8 15 9.4 6.4" />
+      <path d="M4.2 11.6c1.9-2.6 3.6-4.9 5.1-7.4 1.8 2.2 3.8 4.2 6.2 6.1" />
+    </svg>
+  );
+}
 
 /** Original line art: an arched bookcase in the keep (§5.3). Decorative. */
 function ShelfIllustration() {
@@ -24,7 +46,7 @@ function ShelfIllustration() {
       className="h-auto w-full max-w-sm text-ink-muted"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -70,7 +92,7 @@ function Step({
   return (
     <li className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <span className="wax-seal size-12 font-bold font-display text-lg" aria-hidden="true">
+        <span className="wax-seal size-12 font-bold font-display text-2xl" aria-hidden="true">
           {number}
         </span>
         <span aria-hidden="true" className="text-accent">
@@ -96,8 +118,33 @@ function Feature({ icon, title, body }: { icon: ReactNode; title: string; body: 
 }
 
 /** `/` (§2.1): pre-rendered at build time and hydrated (§7.1). */
+/**
+ * §2.1: signed-in members go straight to their dashboard. Checked after first
+ * paint through a dynamic import, so the session client stays out of the
+ * landing page's initial JavaScript.
+ */
+function useMemberRedirect(): void {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    import("../hooks/use-session.ts")
+      .then(({ sessionQuery }) => queryClient.fetchQuery(sessionQuery))
+      .then((user) => {
+        if (active && user?.status === "active") navigate("/home", { replace: true });
+      })
+      .catch(() => {
+        // A visitor, or the API is unreachable: stay on the landing page.
+      });
+    return () => {
+      active = false;
+    };
+  }, [queryClient, navigate]);
+}
+
 export function LandingPage() {
   usePageTitle(t("meta.landingTitle"), { exact: true });
+  useMemberRedirect();
   return (
     <>
       <section className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 pt-12 pb-16 md:grid-cols-[1.2fr_1fr] md:px-6 md:pt-20">
@@ -106,7 +153,7 @@ export function LandingPage() {
             {t("landing.eyebrow")}
           </p>
           <h1 tabIndex={-1}>{t("landing.heroTitle")}</h1>
-          <p className="reading text-ink-muted">{t("landing.heroBody")}</p>
+          <p className="max-w-(--reading-width) text-ink-muted text-lg">{t("landing.heroBody")}</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link to="/login" className={buttonClasses("primary", "lg", "no-underline")}>
               <Camera aria-hidden="true" className="size-5" />
@@ -118,9 +165,13 @@ export function LandingPage() {
             </Link>
           </div>
         </div>
-        <div className="flex justify-center">
+        <figure className="flex flex-col items-center gap-2">
           <ShelfIllustration />
-        </div>
+          <figcaption className="marginalia flex items-end gap-2">
+            <HintArrow />
+            {t("landing.heroHint")}
+          </figcaption>
+        </figure>
       </section>
 
       <section aria-labelledby="steps-title" className="bg-surface py-16">
@@ -188,7 +239,9 @@ export function LandingPage() {
           <h2 id="trust-title" className="text-2xl md:text-3xl">
             {t("landing.trustTitle")}
           </h2>
-          <p className="reading mx-auto text-ink-muted">{t("landing.trustBody")}</p>
+          <p className="mx-auto max-w-(--reading-width) text-ink-muted text-lg">
+            {t("landing.trustBody")}
+          </p>
         </Card>
       </section>
 

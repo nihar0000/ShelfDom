@@ -25,8 +25,8 @@ export function appVersion(): string {
   return `${pkg.version}+${sha}`;
 }
 
-/** Only Inter 400 and Cinzel 600 are preloaded (§5.2.2, PERF-03: at most 2). */
-const PRELOADED_FONTS = ["inter-latin-400-normal", "cinzel-latin-600-normal"];
+/** Only Inter 400 and Almendra 400 are preloaded (§5.2.2, PERF-03: at most 2). */
+const PRELOADED_FONTS = ["inter-latin-400-normal", "almendra-latin-400-normal"];
 
 function preloadFonts(): Plugin {
   return {
@@ -60,31 +60,41 @@ function preloadFonts(): Plugin {
   };
 }
 
-export default defineConfig({
-  root: fromRoot("./src/web"),
-  publicDir: fromRoot("./public"),
-  envDir: projectRoot,
-  define: {
-    __APP_VERSION__: JSON.stringify(appVersion()),
-  },
-  plugins: [
-    react(),
-    tailwindcss(),
-    cloudflare({ configPath: fromRoot("./wrangler.jsonc") }),
-    preloadFonts(),
-  ],
-  build: {
-    // The Cloudflare plugin writes dist/client (assets) and dist/shelfdom (Worker).
-    outDir: fromRoot("./dist"),
-    emptyOutDir: true,
-    // Client source maps are not published as static assets.
-    sourcemap: false,
-    assetsInlineLimit: 0,
-  },
-  environments: {
-    // Worker source maps are uploaded with the deploy (wrangler `upload_source_maps`).
-    shelfdom: { build: { sourcemap: true } },
-  },
-  server: { port: 5173, strictPort: true },
-  preview: { port: 4173, strictPort: true },
+export default defineConfig(({ mode }) => {
+  // `vite build --mode staging` builds for wrangler.jsonc env.staging (§3.6); the Cloudflare
+  // plugin reads CLOUDFLARE_ENV from process.env.
+  if (mode === "staging") process.env.CLOUDFLARE_ENV ??= "staging";
+  return {
+    root: fromRoot("./src/web"),
+    publicDir: fromRoot("./public"),
+    envDir: projectRoot,
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion()),
+    },
+    plugins: [
+      react(),
+      tailwindcss(),
+      cloudflare({
+        configPath: fromRoot("./wrangler.jsonc"),
+        // Keep local D1 state in the project-root .wrangler/ (the Vite root is src/web),
+        // the same place `wrangler d1 migrations apply --local` writes.
+        persistState: { path: fromRoot("./.wrangler/state") },
+      }),
+      preloadFonts(),
+    ],
+    build: {
+      // The Cloudflare plugin writes dist/client (assets) and dist/shelfdom (Worker).
+      outDir: fromRoot("./dist"),
+      emptyOutDir: true,
+      // Client source maps are not published as static assets.
+      sourcemap: false,
+      assetsInlineLimit: 0,
+    },
+    environments: {
+      // Worker source maps are uploaded with the deploy (wrangler `upload_source_maps`).
+      shelfdom: { build: { sourcemap: true } },
+    },
+    server: { port: 5173, strictPort: true },
+    preview: { port: 4173, strictPort: true },
+  };
 });

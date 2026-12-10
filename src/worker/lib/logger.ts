@@ -30,11 +30,24 @@ function isRedactedKey(key: string): boolean {
   );
 }
 
+/**
+ * Drizzle's query errors read "Failed query: <sql>\nparams: <values>"; the bound
+ * values can be emails or postal codes, so they never reach a log line.
+ */
+function scrubQueryParams(text: string): string {
+  return text.replace(/\nparams: [^\n]*/g, "\nparams: [redacted]");
+}
+
 /** Deep copy of `value` with sensitive keys replaced by "[redacted]". */
 export function redact(value: unknown, depth = 0): unknown {
   if (depth > MAX_DEPTH) return "[truncated]";
   if (value instanceof Error) {
-    return { name: value.name, message: value.message, stack: value.stack };
+    return {
+      name: value.name,
+      message: scrubQueryParams(value.message),
+      ...(value.stack ? { stack: scrubQueryParams(value.stack) } : {}),
+      ...(value.cause === undefined ? {} : { cause: redact(value.cause, depth + 1) }),
+    };
   }
   if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1));
   if (value !== null && typeof value === "object") {

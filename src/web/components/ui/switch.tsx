@@ -35,9 +35,9 @@ export function Switch({ label, description, className, id, ...props }: SwitchPr
         id={controlId}
         {...props}
         {...(descriptionId ? { "aria-describedby": descriptionId } : {})}
-        className="relative inline-flex h-7 w-12 after:absolute after:-inset-2 after:content-[''] shrink-0 items-center rounded-full border-2 border-border-strong bg-surface-2 transition-colors duration-(--motion-fast) data-[state=checked]:border-primary data-[state=checked]:bg-primary disabled:cursor-not-allowed disabled:opacity-60"
+        className="relative inline-flex h-7 w-12 after:absolute after:-inset-2 after:content-[''] shrink-0 items-center border-2 border-border-strong bg-surface-2 transition-colors duration-(--motion-fast) data-[state=checked]:border-primary data-[state=checked]:bg-primary disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <RadixSwitch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-ink-muted shadow-1 transition-transform duration-(--motion-fast) data-[state=checked]:translate-x-[1.375rem] data-[state=checked]:bg-on-primary" />
+        <RadixSwitch.Thumb className="block size-5 translate-x-0.5 bg-ink-muted transition-transform duration-(--motion-fast) data-[state=checked]:translate-x-[1.375rem] data-[state=checked]:bg-on-primary" />
       </RadixSwitch.Root>
     </div>
   );

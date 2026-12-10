@@ -39,7 +39,7 @@ export function DialogContent({
       <RadixDialog.Content
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
-          "fixed top-1/2 left-1/2 z-(--z-modal) flex max-h-[min(90dvh,48rem)] w-[min(calc(100vw-2rem),32rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-6 text-ink shadow-3",
+          "fixed top-1/2 left-1/2 z-(--z-modal) flex max-h-[min(90dvh,48rem)] w-[min(calc(100vw-2rem),32rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-border bg-surface p-6 text-ink shadow-3",
           className,
         )}
       >

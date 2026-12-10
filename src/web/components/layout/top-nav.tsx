@@ -25,7 +25,7 @@ export function TopNav({
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  "inline-flex min-h-11 items-center rounded-md px-3 font-medium text-ink no-underline hover:bg-surface-2",
+                  "inline-flex min-h-11 items-center px-3 font-medium text-ink no-underline hover:bg-surface-2",
                   isActive && "text-primary underline decoration-2 underline-offset-8",
                 )
               }

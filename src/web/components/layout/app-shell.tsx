@@ -66,7 +66,7 @@ export function AppShell({
                   to={to}
                   className={({ isActive }) =>
                     cn(
-                      "flex min-h-11 items-center gap-3 rounded-md px-3 font-medium no-underline hover:bg-surface-2",
+                      "flex min-h-11 items-center gap-3 px-3 font-medium no-underline hover:bg-surface-2",
                       isActive ? "bg-surface-2 text-primary" : "text-ink",
                     )
                   }
@@ -74,7 +74,7 @@ export function AppShell({
                   <Icon aria-hidden="true" className="size-5" />
                   <span>{t(key)}</span>
                   {to === "/messages" && unreadMessages > 0 ? (
-                    <span className="ms-auto rounded-full bg-primary px-2 font-semibold text-on-primary text-xs leading-5">
+                    <span className="ms-auto rounded-sm bg-primary px-2 font-semibold text-on-primary text-xs leading-5">
                       {unreadMessages}
                       <span className="sr-only">{` ${t("a11y.unreadBadge", { count: unreadMessages })}`}</span>
                     </span>

@@ -1,20 +1,28 @@
 /**
  * The Hono application and route mounting (SPEC.md §3.7, §4.6, §6.7).
  * Middleware order matters: request context (outermost) sees the final response,
- * security headers decorate every response including errors, and the config
- * loader fails closed before any route runs.
+ * security headers decorate every response including errors, the config loader
+ * fails closed before any route runs, and `/api/v1` adds sessions, CSRF, rate
+ * limits and activity tracking.
  */
 import { Hono } from "hono";
 import type { AppEnv } from "./env.ts";
+import { activity } from "./middleware/activity.ts";
+import { csrfProtection } from "./middleware/csrf.ts";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.ts";
+import { apiRateLimits } from "./middleware/rate-limit.ts";
 import {
   configLoader,
   type RequestContextOptions,
   requestContext,
 } from "./middleware/request-context.ts";
 import { securityHeaders } from "./middleware/security-headers.ts";
+import { session } from "./middleware/session.ts";
+import { authRoutes } from "./routes/auth.ts";
 import { configRoutes } from "./routes/config.ts";
+import { geoRoutes } from "./routes/geo.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { meRoutes } from "./routes/me.ts";
 
 export function createApp(options: RequestContextOptions = {}) {
   const app = new Hono<AppEnv>();
@@ -27,8 +35,21 @@ export function createApp(options: RequestContextOptions = {}) {
   // block cross-origin calls.
   app.options("*", (c) => c.body(null, 204));
 
+  // /api/v1 pipeline (§4.6, §6.5, §6.6): session → CSRF and JSON-only → rate
+  // limits (keyed by member once known) → daily activity → routes.
+  app.use("/api/v1/*", session(), csrfProtection(), apiRateLimits(), activity());
+  app.use("/api/v1/*", async (c, next) => {
+    await next();
+    // Authenticated or per-user responses are never cached (§4.6); public routes set their own.
+    if (!c.res.headers.has("Cache-Control"))
+      c.res.headers.set("Cache-Control", "private, no-store");
+  });
+
   app.route("/api", healthRoutes);
   app.route("/api/v1", configRoutes);
+  app.route("/api/v1", geoRoutes);
+  app.route("/api/v1", authRoutes);
+  app.route("/api/v1", meRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

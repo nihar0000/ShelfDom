@@ -1,7 +1,7 @@
 /**
  * Generates the brand files in `public/` (SPEC.md §5.3, §5.9): favicon.svg, PWA
  * icons (192, 512, maskable 512, Apple touch 180) and the 1200x630 Open Graph
- * image. Rendered with Playwright's Chromium so the Cinzel wordmark uses the
+ * image. Rendered with Playwright's Chromium so the Almendra wordmark uses the
  * real self-hosted font. Run after changing the logo: `pnpm assets:brand`.
  * Outputs are committed; the build doesn't regenerate them.
  */
@@ -13,10 +13,15 @@ const root = new URL("../", import.meta.url);
 const out = (path: string): string => fileURLToPath(new URL(`public/${path}`, root));
 
 const OXBLOOD = "#7B1E2B";
-const PARCHMENT = "#F6EFDF";
 const SURFACE = "#FFFBF2";
-const INK = "#2A1F16";
 const GOLD = "#B8892B";
+// Candlelight (dark, the default theme) for the Open Graph card.
+const NIGHT = "#0B0907";
+const NIGHT_SURFACE = "#16120E";
+const CREAM = "#F3EFE7";
+const CREAM_MUTED = "#CFC6B6";
+const CANDLE = "#E0A64B";
+const GOLD_DECO_DARK = "#C9953E";
 
 const SPINES = "M4 29V7h2.5v2.5h2V7H11v22ZM12.5 29V3H15v2.5h2V3h2.5v26ZM21 29V7h2.5v2.5h2V7H28v22Z";
 const BANDS =
@@ -44,20 +49,20 @@ function fontFace(family: string, file: string, weight: number): string {
 
 function ogHtml(): string {
   const fonts = [
-    fontFace("Cinzel", "cinzel/files/cinzel-latin-700-normal.woff2", 700),
+    fontFace("Almendra", "almendra/files/almendra-latin-700-normal.woff2", 700),
     fontFace("Inter", "inter/files/inter-latin-500-normal.woff2", 500),
   ].join("");
   return `<!doctype html><html><head><style>${fonts}
   *{margin:0;box-sizing:border-box}
-  body{width:1200px;height:630px;background:${PARCHMENT};display:flex;align-items:center;justify-content:center;font-family:Inter}
-  .frame{width:1120px;height:550px;border:2px solid ${GOLD};outline:1px solid ${GOLD};outline-offset:-14px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:${SURFACE}}
+  body{width:1200px;height:630px;background:${NIGHT};display:flex;align-items:center;justify-content:center;font-family:Inter}
+  .frame{width:1120px;height:550px;border:2px solid ${GOLD_DECO_DARK};outline:1px solid ${GOLD_DECO_DARK};outline-offset:-14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:${NIGHT_SURFACE}}
   .mark{width:150px;height:150px}
-  h1{font-family:Cinzel;font-weight:700;font-size:104px;letter-spacing:.12em;color:${INK}}
-  p{font-size:38px;color:#5A4836}
-  .rule{width:420px;height:2px;background:linear-gradient(to right,transparent,${GOLD},transparent)}
+  h1{font-family:Almendra;font-weight:700;font-size:120px;color:${CREAM}}
+  p{font-size:38px;color:${CREAM_MUTED}}
+  .rule{width:420px;height:2px;background:linear-gradient(to right,transparent,${GOLD_DECO_DARK},transparent)}
   </style></head><body><div class="frame">
-  <svg class="mark" viewBox="0 0 32 32"><path fill="${OXBLOOD}" d="${SPINES}"/><path fill="${GOLD}" d="${BANDS}"/></svg>
-  <h1>SHELFDOM</h1><div class="rule"></div><p>Scan your shelf. Trade books nearby.</p>
+  <svg class="mark" viewBox="0 0 32 32"><path fill="${CANDLE}" d="${SPINES}"/><path fill="${GOLD_DECO_DARK}" d="${BANDS}"/></svg>
+  <h1>Shelfdom</h1><div class="rule"></div><p>Scan your shelf. Trade books nearby.</p>
   </div></body></html>`;
 }
 

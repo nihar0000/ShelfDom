@@ -7,11 +7,13 @@
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.24.0",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.16.0"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build && tsx --tsconfig tsconfig.node.json scripts/prerender.tsx",
+    "build:staging": "vite build --mode staging && tsx --tsconfig tsconfig.node.json scripts/prerender.tsx",
+    "deploy:staging": "pnpm build:staging && wrangler deploy --config dist/shelfdom/wrangler.json",
     "preview": "vite preview",
     "lint": "biome check .",
     "format": "biome check --write .",
@@ -25,20 +27,25 @@
     "check:bundle": "tsx --tsconfig tsconfig.node.json scripts/check-bundle-size.ts",
     "check:licences": "tsx --tsconfig tsconfig.node.json scripts/check-licences.ts",
     "assets:brand": "tsx --tsconfig tsconfig.node.json scripts/generate-brand-assets.ts",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "fsa:build": "tsx --tsconfig tsconfig.node.json scripts/build-fsa-data.ts"
   },
   "dependencies": {
-    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/almendra": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
     "@fontsource/eb-garamond": "^5.3.1",
     "@fontsource/inter": "^5.3.1",
     "@hono/zod-validator": "^0.9.1",
+    "@hookform/resolvers": "^7.0.12",
     "@oslojs/encoding": "^1.1.0",
     "@tanstack/react-query": "^5.108.6",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "lucide-react": "^1.88.0",
     "radix-ui": "^1.8.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
     "react-router": "^7.18.7",
     "zod": "^4.6.7"
   },
@@ -59,6 +66,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "~4.1.12",
+    "drizzle-kit": "^0.31.11",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",

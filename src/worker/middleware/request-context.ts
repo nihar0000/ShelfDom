@@ -27,6 +27,7 @@ export function requestContext(options: RequestContextOptions = {}): MiddlewareH
     c.set("clock", clock);
     c.set("logger", logger);
     c.set("errorCode", undefined);
+    c.set("userHash", null);
 
     // Errors thrown further down are turned into responses by `app.onError`
     // before `next()` resolves, so this always sees the final response.
@@ -40,7 +41,7 @@ export function requestContext(options: RequestContextOptions = {}): MiddlewareH
       route: routePath(c),
       status: c.res.status,
       durationMs: clock() - started,
-      userHash: null,
+      userHash: c.get("userHash"),
       colo: typeof cf?.colo === "string" ? cf.colo : null,
       ...(errorCode ? { errorCode } : {}),
     });

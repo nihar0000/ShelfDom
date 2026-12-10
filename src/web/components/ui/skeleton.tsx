@@ -7,7 +7,7 @@ export interface SkeletonProps {
   className?: string;
 }
 
-const SHIMMER = "animate-pulse rounded-md bg-surface-2 motion-reduce:animate-none";
+const SHIMMER = "animate-pulse bg-surface-2 motion-reduce:animate-none";
 
 /**
  * Loading placeholder shaped like the final layout (§5.6). Hidden from

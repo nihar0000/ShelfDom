@@ -53,6 +53,10 @@ export const LOAN_NAME_RETENTION_MONTHS = 12;
 export const EMAIL_DAILY_BUDGET = 90;
 /** Digests stop when fewer than this many sends remain in the day. */
 export const EMAIL_LOGIN_RESERVE = 40;
+/** Sign-in links stop once this many emails were sent in the UTC day (§6.6; Resend free cap is 100). */
+export const EMAIL_SIGNIN_HARD_CAP = 95;
+/** Rate-limit window of the §6.6 bindings, sent as `Retry-After` (seconds). */
+export const RATE_LIMIT_PERIOD_SECONDS = 60;
 
 /** API list conventions (§4.6). */
 export const PAGE_LIMIT_DEFAULT = 20;
@@ -67,3 +71,5 @@ export const CURRENCY = "CAD";
 export const THEME_STORAGE_KEY = "sd_theme";
 export const THEME_CHOICES = ["light", "dark", "system"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
+/** Candlelight (dark) applies when no choice is saved (§5.2). */
+export const DEFAULT_THEME_CHOICE: ThemeChoice = "dark";

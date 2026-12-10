@@ -35,12 +35,12 @@ export function SheetContent({
       <RadixDialog.Content
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-(--z-modal) flex max-h-[90dvh] flex-col gap-4 overflow-y-auto rounded-t-xl border border-border bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-3",
-          "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg md:p-6",
+          "fixed inset-x-0 bottom-0 z-(--z-modal) flex max-h-[90dvh] flex-col gap-4 overflow-y-auto border border-border bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-3",
+          "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-[32rem] md:-translate-x-1/2 md:-translate-y-1/2 md:p-6",
           className,
         )}
       >
-        <div aria-hidden="true" className="mx-auto h-1.5 w-12 rounded-full bg-border md:hidden" />
+        <div aria-hidden="true" className="mx-auto h-1.5 w-12 bg-border md:hidden" />
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <RadixDialog.Title className="font-semibold text-ink text-xl">

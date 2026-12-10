@@ -23,7 +23,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       className={cn(
-        "inline-flex size-11 items-center justify-center rounded-md text-ink transition-colors duration-(--motion-fast) disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex size-11 items-center justify-center text-ink transition-colors duration-(--motion-fast) disabled:cursor-not-allowed disabled:opacity-60",
         variant === "ghost"
           ? "hover:bg-surface-2"
           : "border border-border-strong bg-surface hover:bg-surface-2",

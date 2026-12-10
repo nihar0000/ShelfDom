@@ -1,9 +1,9 @@
 // Shelfdom Worker configuration (SPEC.md §8.4).
 // Top level = local development. `env.staging` = staging (§3.6).
 // Production is added once the domain is chosen (Q-01, §11.1).
-// Queues, cron triggers and rate-limiting bindings are added in the milestones
-// that first use them (M2 rate limits, M3 queues, M4/M5 crons), so no binding
-// exists without a handler behind it.
+// Queues, cron triggers and further rate-limiting bindings are added in the
+// milestones that first use them (M3 queues and RL_SCAN, M4 RL_MESSAGE, M4/M5
+// crons), so no binding exists without a handler behind it.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "shelfdom",
@@ -23,6 +23,12 @@
       "database_id": "00000000-0000-4000-8000-000000000000",
       "migrations_dir": "migrations"
     }
+  ],
+  // §6.6 rate limiters used from M2. Per-location and approximate (abuse protection).
+  "ratelimits": [
+    { "name": "RL_AUTH", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RL_READ", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RL_WRITE", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "upload_source_maps": true,
@@ -62,16 +68,19 @@
         {
           "binding": "DB",
           "database_name": "shelfdom-db-staging",
-          "database_id": "<set at M2>",
+          "database_id": "30941685-0c6a-4d40-b776-37d9e2e65d2e",
           "migrations_dir": "migrations"
         }
       ],
+      "ratelimits": [
+        { "name": "RL_AUTH", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
+        { "name": "RL_READ", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
+        { "name": "RL_WRITE", "namespace_id": "2003", "simple": { "limit": 30, "period": 60 } }
+      ],
       "vars": {
         "APP_ENV": "staging",
-        // Replace <account> with the Cloudflare workers.dev subdomain when staging is
-        // created. Until then the Worker fails closed with CONFIG_INVALID (§6.8).
-        "APP_ORIGIN": "https://shelfdom-staging.<account>.workers.dev",
-        "APP_DOMAIN": "shelfdom-staging.<account>.workers.dev",
+        "APP_ORIGIN": "https://shelfdom-staging.shelfdom.workers.dev",
+        "APP_DOMAIN": "shelfdom-staging.shelfdom.workers.dev",
         "LEGAL_TERMS_VERSION": "2026-12-01",
         "LEGAL_PRIVACY_VERSION": "2026-12-01",
         "GEMINI_MODEL": "gemini-3.5-flash-lite",

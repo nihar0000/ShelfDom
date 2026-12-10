@@ -137,7 +137,7 @@ test.describe("§5.2 theme without a flash", () => {
     await recordThemeAtFirstPaint(page);
     await page.reload();
     expect(await firstPaintTheme(page)).toBe("dark");
-    expect(await pageBackground(page)).toBe("rgb(26, 20, 15)");
+    expect(await pageBackground(page)).toBe("rgb(11, 9, 7)");
   });
 
   test("§5.2 a saved light choice wins over a dark device setting", async ({ page }) => {
@@ -150,14 +150,24 @@ test.describe("§5.2 theme without a flash", () => {
     expect(await pageBackground(page)).toBe("rgb(246, 239, 223)");
   });
 
-  test("§5.2 system follows the device colour scheme from the first paint", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" });
+  test("§5.2 a first visit opens in Candlelight even on a light device", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await recordThemeAtFirstPaint(page);
     await page.goto("/");
     expect(await firstPaintTheme(page)).toBe("dark");
-    expect(await pageBackground(page)).toBe("rgb(26, 20, 15)");
+    expect(await pageBackground(page)).toBe("rgb(11, 9, 7)");
+    await expect(page.locator("html")).toHaveAttribute("data-theme-choice", "dark");
+  });
+
+  test("§5.2 system follows the device colour scheme from the first paint", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
     await page.getByText("Match my device").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme-choice", "system");
+    await recordThemeAtFirstPaint(page);
+    await page.reload();
+    expect(await firstPaintTheme(page)).toBe("light");
+    expect(await pageBackground(page)).toBe("rgb(246, 239, 223)");
   });
 });
 

@@ -2,7 +2,8 @@
  * End-to-end tests (SPEC.md §8.1): Chromium (desktop), WebKit (iPhone 13) and
  * Firefox (desktop) against the production build served by `vite preview`,
  * which runs the Worker and static assets in workerd with `_headers` applied.
- * Run `pnpm build` first (CI does this in the build job).
+ * Run `pnpm build` first (CI does this in the build job). A fake upstream on
+ * port 9100 stands in for Resend; `prepare-preview.ts` points the preview at it.
  */
 import { defineConfig, devices } from "@playwright/test";
 
@@ -25,10 +26,19 @@ export default defineConfig({
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit-iphone", use: { ...devices["iPhone 13"] } },
   ],
-  webServer: {
-    command: "pnpm preview",
-    url: `${BASE_URL}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      // Stand-ins for Resend (and later Gemini, Open Library, Wikipedia), §8.1.
+      command: "tsx tests/e2e/fake-upstream/server.ts",
+      url: "http://localhost:9100/__health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
+      command: "tsx tests/e2e/prepare-preview.ts && pnpm preview",
+      url: `${BASE_URL}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

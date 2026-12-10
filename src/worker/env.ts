@@ -11,6 +11,8 @@ import {
   GEMINI_DAILY_REQUEST_BUDGET,
   SCAN_DAILY_LIMIT_PER_USER,
 } from "../shared/constants.ts";
+import type { Db } from "./db/client.ts";
+import type { UserRow } from "./db/schema.ts";
 import { AppError } from "./lib/app-error.ts";
 import type { Logger } from "./lib/logger.ts";
 
@@ -23,6 +25,10 @@ export const APP_VERSION: string = __APP_VERSION__;
 export interface Bindings {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** §6.6 rate limiters (Workers Rate Limiting binding). */
+  RL_AUTH: RateLimit;
+  RL_READ: RateLimit;
+  RL_WRITE: RateLimit;
   APP_ENV: string;
   APP_ORIGIN: string;
   APP_DOMAIN: string;
@@ -50,6 +56,12 @@ export interface Bindings {
   AFFILIATE_AMAZON_TAG: string;
   SENTRY_DSN: string;
   ADMIN_EMAILS: string;
+  // Secrets (§8.3): `wrangler secret put`, or `.dev.vars` locally.
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  LOG_HASH_SALT?: string;
 }
 
 const booleanString = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -61,46 +73,67 @@ const optionalString = z
   .default("")
   .transform((value) => (value.trim() === "" ? null : value.trim()));
 
-export const configSchema = z.object({
-  APP_ENV: z.enum(["development", "staging", "production"]),
-  APP_ORIGIN: httpUrl,
-  APP_DOMAIN: z.string().min(1),
-  LEGAL_TERMS_VERSION: z.string().min(1),
-  LEGAL_PRIVACY_VERSION: z.string().min(1),
-  GEMINI_MODEL: z.string().min(1),
-  GEMINI_BASE_URL: httpUrl,
-  GEMINI_DAILY_REQUEST_BUDGET: positiveIntString(GEMINI_DAILY_REQUEST_BUDGET),
-  SCAN_DAILY_LIMIT_PER_USER: positiveIntString(SCAN_DAILY_LIMIT_PER_USER),
-  OPEN_LIBRARY_BASE_URL: httpUrl,
-  OPEN_LIBRARY_CONTACT_EMAIL: z.email(),
-  COVERS_BASE_URL: httpUrl,
-  WIKIPEDIA_BASE_URL: httpUrl,
-  RESEND_BASE_URL: httpUrl,
-  EMAIL_FROM: z.string().min(3),
-  EMAIL_DAILY_BUDGET: positiveIntString(EMAIL_DAILY_BUDGET),
-  CONTACT_MAILING_ADDRESS: z.string().min(1),
-  VAPID_PUBLIC_KEY: optionalString,
-  VAPID_SUBJECT: z
-    .string()
-    .startsWith("mailto:")
-    .or(z.url({ protocol: /^https$/ })),
-  TURNSTILE_SITE_KEY: z.string().min(1),
-  QUEBEC_SIGNUPS_ENABLED: booleanString,
-  AFFILIATE_ENABLED: booleanString,
-  AFFILIATE_INDIGO_URL_TEMPLATE: optionalString,
-  AFFILIATE_KOBO_URL_TEMPLATE: optionalString,
-  AFFILIATE_AMAZON_TAG: optionalString,
-  SENTRY_DSN: optionalString.pipe(z.url().nullable()),
-  ADMIN_EMAILS: z
-    .string()
-    .transform((value) =>
-      value
-        .split(",")
-        .map((email) => email.trim().toLowerCase())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.email())),
-});
+/** Secrets every deployed environment must have; local development may leave them empty. */
+const DEPLOYED_SECRETS = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "RESEND_API_KEY",
+  "TURNSTILE_SECRET_KEY",
+  "LOG_HASH_SALT",
+] as const;
+
+export const configSchema = z
+  .object({
+    APP_ENV: z.enum(["development", "staging", "production"]),
+    APP_ORIGIN: httpUrl,
+    APP_DOMAIN: z.string().min(1),
+    LEGAL_TERMS_VERSION: z.string().min(1),
+    LEGAL_PRIVACY_VERSION: z.string().min(1),
+    GEMINI_MODEL: z.string().min(1),
+    GEMINI_BASE_URL: httpUrl,
+    GEMINI_DAILY_REQUEST_BUDGET: positiveIntString(GEMINI_DAILY_REQUEST_BUDGET),
+    SCAN_DAILY_LIMIT_PER_USER: positiveIntString(SCAN_DAILY_LIMIT_PER_USER),
+    OPEN_LIBRARY_BASE_URL: httpUrl,
+    OPEN_LIBRARY_CONTACT_EMAIL: z.email(),
+    COVERS_BASE_URL: httpUrl,
+    WIKIPEDIA_BASE_URL: httpUrl,
+    RESEND_BASE_URL: httpUrl,
+    EMAIL_FROM: z.string().min(3),
+    EMAIL_DAILY_BUDGET: positiveIntString(EMAIL_DAILY_BUDGET),
+    CONTACT_MAILING_ADDRESS: z.string().min(1),
+    VAPID_PUBLIC_KEY: optionalString,
+    VAPID_SUBJECT: z
+      .string()
+      .startsWith("mailto:")
+      .or(z.url({ protocol: /^https$/ })),
+    TURNSTILE_SITE_KEY: z.string().min(1),
+    QUEBEC_SIGNUPS_ENABLED: booleanString,
+    AFFILIATE_ENABLED: booleanString,
+    AFFILIATE_INDIGO_URL_TEMPLATE: optionalString,
+    AFFILIATE_KOBO_URL_TEMPLATE: optionalString,
+    AFFILIATE_AMAZON_TAG: optionalString,
+    SENTRY_DSN: optionalString.pipe(z.url().nullable()),
+    ADMIN_EMAILS: z
+      .string()
+      .transform((value) =>
+        value
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.email())),
+    GOOGLE_CLIENT_ID: optionalString,
+    GOOGLE_CLIENT_SECRET: optionalString,
+    RESEND_API_KEY: optionalString,
+    TURNSTILE_SECRET_KEY: optionalString,
+    LOG_HASH_SALT: optionalString,
+  })
+  .superRefine((config, ctx) => {
+    if (config.APP_ENV === "development") return;
+    for (const key of DEPLOYED_SECRETS) {
+      if (config[key] === null) ctx.addIssue({ code: "custom", path: [key], message: "required" });
+    }
+  });
 
 export type AppConfig = z.infer<typeof configSchema>;
 
@@ -132,6 +165,17 @@ export interface Variables {
   config: AppConfig;
   /** Set by the error handler so the request log line can carry the code. */
   errorCode: string | undefined;
+  /** Pseudonymous member ID for logs (§7.5), or null. */
+  userHash: string | null;
+  /** Drizzle client over `DB`, created per request by the `session` middleware. */
+  db: Db;
+  /** The signed-in session and user, or null (`session` middleware, §6.2). */
+  auth: AuthState | null;
+}
+
+export interface AuthState {
+  sessionId: string;
+  user: UserRow;
 }
 
 export interface AppEnv {

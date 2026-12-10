@@ -1,6 +1,6 @@
 /*
  * Ornaments (SPEC.md §5.3): fleuron dividers, corner flourishes on featured cards,
- * drop caps and wax seals. Purely decorative: every ornament element is
+ * drop caps and wax seals, drawn as hand-sketched quill line art. Purely decorative: every ornament element is
  * aria-hidden, and gold-deco is never used for text.
  */
 
@@ -16,12 +16,22 @@
   .fleuron::after {
     content: "";
     flex: 1;
-    height: 1px;
-    background: linear-gradient(to right, transparent, var(--color-gold-deco));
+    height: 6px;
+    background: var(--color-gold-deco);
+    /* A wobbly quill stroke, repeated, faded towards the outer ends. */
+    mask:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='6' viewBox='0 0 64 6'><path d='M0 3.4c6-1.6 11 .9 17-.2s9.8-1.5 15 .1 10.6 1.1 16-.3 10.4.4 16 .3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/></svg>")
+      repeat-x center / 64px 6px,
+      linear-gradient(to right, transparent, black);
+    mask-composite: intersect;
   }
 
   .fleuron::after {
-    background: linear-gradient(to left, transparent, var(--color-gold-deco));
+    mask:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='6' viewBox='0 0 64 6'><path d='M0 3.4c6-1.6 11 .9 17-.2s9.8-1.5 15 .1 10.6 1.1 16-.3 10.4.4 16 .3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/></svg>")
+      repeat-x center / 64px 6px,
+      linear-gradient(to left, transparent, black);
+    mask-composite: intersect;
   }
 
   /* Featured cards: inner double rule plus corner flourishes. */
@@ -29,9 +39,7 @@
     position: relative;
     outline: 1px solid var(--color-gold-deco);
     outline-offset: -6px;
-    box-shadow:
-      inset 0 0 0 1px var(--color-border),
-      var(--shadow-2);
+    box-shadow: inset 0 0 0 1px var(--color-border);
   }
 
   .card-featured::before,
@@ -49,17 +57,15 @@
     top: 10px;
     left: 10px;
     border-width: 2px 0 0 2px;
-    border-top-left-radius: 6px;
   }
 
   .card-featured::after {
     right: 10px;
     bottom: 10px;
     border-width: 0 2px 2px 0;
-    border-bottom-right-radius: 6px;
   }
 
-  /* Three-line Cinzel drop cap (Tales). */
+  /* Three-line Almendra drop cap (Tales). */
   .drop-cap::first-letter {
     float: left;
     font-family: var(--font-display);
@@ -83,7 +89,7 @@
     box-shadow:
       inset 0 -3px 6px rgb(0 0 0 / 0.25),
       inset 0 2px 4px rgb(255 255 255 / 0.15),
-      var(--shadow-2);
+      0 4px 12px rgb(0 0 0 / 0.3);
   }
 
   .wax-seal::after {

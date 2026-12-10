@@ -8,14 +8,14 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "link
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "inline-flex min-h-11 min-w-11 select-none items-center justify-center gap-2 rounded-md font-medium transition-colors duration-(--motion-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
+  "inline-flex min-h-11 min-w-11 select-none items-center justify-center gap-2 font-medium transition-colors duration-(--motion-fast) ease-standard disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-on-primary shadow-1 hover:bg-primary-hover active:bg-primary-hover",
+  primary: "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-hover",
   secondary:
     "border border-border-strong bg-surface text-ink hover:bg-surface-2 active:bg-surface-2",
   ghost: "text-ink hover:bg-surface-2 active:bg-surface-2",
-  danger: "bg-danger text-surface shadow-1 hover:opacity-90 active:opacity-90",
+  danger: "bg-danger text-surface hover:opacity-90 active:opacity-90",
   link: "min-h-0 min-w-0 px-0 text-link underline underline-offset-2 hover:no-underline",
 };
 

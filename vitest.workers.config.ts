@@ -1,20 +1,32 @@
 /**
  * API integration tests inside workerd with Miniflare D1 (SPEC.md §8.1).
- * Migrations are applied per test file from M2 on.
+ * Migrations are read here (Node) and applied per test file by the setup file.
+ * Secrets get test values; outbound HTTP is stubbed with `vi.spyOn(fetch)`.
  */
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [
-    cloudflareTest({
+    cloudflareTest(async () => ({
       main: "./src/worker/index.ts",
       wrangler: { configPath: "./wrangler.jsonc" },
-    }),
+      miniflare: {
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+          GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+          GOOGLE_CLIENT_SECRET: "test-google-secret",
+          RESEND_API_KEY: "re_test_key",
+          TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+          LOG_HASH_SALT: "test-log-hash-salt",
+        },
+      },
+    })),
   ],
   define: { __APP_VERSION__: JSON.stringify("0.0.0-test") },
   test: {
     name: "integration",
     include: ["tests/integration/**/*.test.ts"],
+    setupFiles: ["./tests/integration/setup.ts"],
   },
 });

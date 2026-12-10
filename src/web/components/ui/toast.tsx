@@ -54,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               if (!open) setItems((current) => current.filter((other) => other.id !== item.id));
             }}
             className={cn(
-              "flex items-start gap-3 rounded-lg border-s-4 bg-surface p-4 text-ink shadow-3",
+              "flex items-start gap-3 border-s-4 bg-surface p-4 text-ink shadow-3",
               TONES[item.tone].classes,
             )}
           >
@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </div>
             <RadixToast.Close
               aria-label={t("common.close")}
-              className="-m-2 inline-flex size-11 items-center justify-center rounded-md hover:bg-surface-2"
+              className="-m-2 inline-flex size-11 items-center justify-center hover:bg-surface-2"
             >
               <X className="size-4" aria-hidden="true" />
             </RadixToast.Close>

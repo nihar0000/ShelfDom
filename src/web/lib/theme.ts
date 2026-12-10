@@ -3,7 +3,12 @@
  * `data-theme` on <html> always holds the resolved theme (light or dark) so the
  * CSS needs one dark block. `public/theme-init.js` applies it before first paint.
  */
-import { THEME_CHOICES, THEME_STORAGE_KEY, type ThemeChoice } from "../../shared/constants.ts";
+import {
+  DEFAULT_THEME_CHOICE,
+  THEME_CHOICES,
+  THEME_STORAGE_KEY,
+  type ThemeChoice,
+} from "../../shared/constants.ts";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
@@ -15,9 +20,9 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
 export function readThemeChoice(): ThemeChoice {
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeChoice(saved) ? saved : "system";
+    return isThemeChoice(saved) ? saved : DEFAULT_THEME_CHOICE;
   } catch {
-    return "system";
+    return DEFAULT_THEME_CHOICE;
   }
 }
 

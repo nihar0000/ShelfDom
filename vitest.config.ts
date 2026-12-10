@@ -1,8 +1,11 @@
 /**
  * Unit (Node) and component (jsdom) tests with coverage thresholds
  * (SPEC.md §8.1): src/shared >= 90% lines, src/worker >= 80%, src/web >= 70%.
- * Worker integration tests run separately in workerd: vitest.workers.config.ts.
+ * Worker integration tests run in workerd (vitest.workers.config.ts) and again
+ * here under Node with test doubles, for coverage.
  */
+
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -14,6 +17,27 @@ export default defineConfig({
       {
         extends: true,
         test: { name: "unit", environment: "node", include: ["tests/unit/**/*.test.ts"] },
+      },
+      {
+        // The workerd integration suite again under Node, so worker code counts
+        // toward v8 coverage. Test doubles: tests/node-runtime/.
+        extends: true,
+        resolve: {
+          alias: {
+            "cloudflare:workers": fileURLToPath(
+              new URL("./tests/node-runtime/cloudflare-workers.ts", import.meta.url),
+            ),
+            "cloudflare:test": fileURLToPath(
+              new URL("./tests/node-runtime/cloudflare-test.ts", import.meta.url),
+            ),
+          },
+        },
+        test: {
+          name: "integration-node",
+          environment: "node",
+          include: ["tests/integration/**/*.test.ts"],
+          setupFiles: ["tests/integration/setup.ts"],
+        },
       },
       {
         extends: true,

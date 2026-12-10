@@ -19,7 +19,14 @@ const clientDir = fileURLToPath(new URL("../dist/client/", import.meta.url));
 const envFile = fileURLToPath(new URL("../.env", import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-const appDomain = process.env.PRERENDER_APP_DOMAIN ?? "localhost:5173";
+// Default to the domain of the Worker environment just built (vite build --mode staging
+// selects env.staging), so headers and canonical URLs match where the build deploys.
+const builtWorkerConfig = fileURLToPath(new URL("../dist/shelfdom/wrangler.json", import.meta.url));
+const builtDomain = existsSync(builtWorkerConfig)
+  ? (JSON.parse(readFileSync(builtWorkerConfig, "utf8")) as { vars?: { APP_DOMAIN?: string } }).vars
+      ?.APP_DOMAIN
+  : undefined;
+const appDomain = process.env.PRERENDER_APP_DOMAIN ?? builtDomain ?? "localhost:5173";
 const scheme = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(appDomain) ? "http" : "https";
 const origin = `${scheme}://${appDomain}`;
 

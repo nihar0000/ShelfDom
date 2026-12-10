@@ -87,13 +87,15 @@ describe("§5.2 theme", () => {
   it("§5.2 stores the choice in sd_theme and applies data-theme", async () => {
     renderWithRouter(<ThemeSwitcher />);
     const dark = screen.getByRole("radio", { name: "Candlelight (dark)" });
+    expect(dark).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Parchment (light)" }));
+    expect(window.localStorage.getItem("sd_theme")).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
     await userEvent.click(dark);
     expect(window.localStorage.getItem("sd_theme")).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(document.documentElement.dataset.themeChoice).toBe("dark");
     expect(dark).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: "Parchment (light)" }));
-    expect(document.documentElement.dataset.theme).toBe("light");
   });
 
   it("§5.2 system follows prefers-color-scheme", () => {
@@ -105,9 +107,14 @@ describe("§5.2 theme", () => {
     expect(resolveTheme("system")).toBe("light");
   });
 
+  it("§5.2 defaults to Candlelight (dark) when nothing is saved", () => {
+    expect(readThemeChoice()).toBe("dark");
+    expect(resolveTheme(readThemeChoice())).toBe("dark");
+  });
+
   it("§5.2 ignores invalid stored values", () => {
     window.localStorage.setItem("sd_theme", "sepia");
-    expect(readThemeChoice()).toBe("system");
+    expect(readThemeChoice()).toBe("dark");
     setThemeChoice("light");
     expect(readThemeChoice()).toBe("light");
   });

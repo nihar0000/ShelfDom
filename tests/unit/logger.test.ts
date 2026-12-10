@@ -48,6 +48,18 @@ describe("§7.5 structured logging", () => {
     expect(JSON.stringify(redact(deep))).toContain("[truncated]");
   });
 
+  it("§7.5 strips bound query parameters (emails, postal codes) from errors and their causes", () => {
+    const cause = new Error("D1_ERROR: no such table: email_tokens");
+    const error = new Error(
+      'Failed query: select "created_at" from "email_tokens" where "email" = ?\nparams: ada@example.com,1796699469721',
+      { cause },
+    );
+    const serialized = JSON.stringify(redact({ error }));
+    expect(serialized).not.toContain("ada@example.com");
+    expect(serialized).toContain("params: [redacted]");
+    expect(serialized).toContain("no such table: email_tokens");
+  });
+
   it("§7.5 writes one JSON line per call with ts, level, msg and base fields", () => {
     const { logger, lines } = capture();
     logger.info("request", { status: 200, email: "a@b.c" });

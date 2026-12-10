@@ -31,7 +31,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
               />
               <label
                 htmlFor={id}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-ink text-sm peer-checked:border-2 peer-checked:border-primary peer-checked:font-semibold peer-focus-visible:outline-3 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-2"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-border-strong bg-surface px-3 text-ink text-sm peer-checked:border-2 peer-checked:border-primary peer-checked:font-semibold peer-focus-visible:outline-3 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-2"
               >
                 <Icon aria-hidden="true" className="size-4" />
                 {t(`theme.${option}`)}

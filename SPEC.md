@@ -796,14 +796,14 @@ The same Zod schemas in `src/shared/schemas/` validate on the client (instant fe
 | Styling | Tailwind CSS 4 (CSS-first `@theme` tokens) | Tokens in CSS, tiny output. |
 | Accessible primitives | Radix UI Primitives | ARIA-correct dialogs, menus, tabs, toasts, tooltips. |
 | Icons | Lucide (ISC licence) + original SVG ornaments | Consistent icons; no third-party artwork. |
-| Fonts | Cinzel, EB Garamond, Inter via `@fontsource` (SIL Open Font Licence), self-hosted | No requests to font CDNs (privacy, speed). |
+| Fonts | Almendra, Caveat, EB Garamond, Inter via `@fontsource` (SIL Open Font Licence), self-hosted | No requests to font CDNs (privacy, speed). |
 | Database | Cloudflare D1 (SQLite) | Free tier, no connection management. |
 | ORM and migrations | Drizzle ORM; SQL migrations in `migrations/` applied by Wrangler | Typed queries, readable SQL. |
 | Full-text search | SQLite FTS5 inside D1 | Free, no extra service. |
 | Background jobs | Cloudflare Queues (`shelfdom-jobs` + dead-letter queue) | Retries, batching; included in the free plan. |
 | Scheduled jobs | Cron Triggers (3 schedules, §4.8) | Included. |
 | Rate limiting | Workers Rate Limiting binding | Built in, no extra charge. |
-| Authentication | Custom session module (Copenhagen Book patterns) + Arctic (Google OAuth with PKCE) + `@oslojs/crypto` and `@oslojs/encoding` | Small, auditable, no password hashing. |
+| Authentication | Custom session module (Copenhagen Book patterns) + a small in-house Google OAuth client (authorization code with PKCE and `state`, Web Crypto API) + `@oslojs/encoding` | Small, auditable, no password hashing, no unmaintained dependency. |
 | Bot protection | Cloudflare Turnstile | Free, privacy-friendly. |
 | Email | Resend behind an `EmailSender` interface | Free tier (100/day); can be swapped for another provider. |
 | AI | Gemini API, model `gemini-3.5-flash-lite` (set by `GEMINI_MODEL`), REST `generateContent` with JSON schema output | Low-cost multimodal model; free tier at launch. |
@@ -2309,7 +2309,7 @@ Members, pending users and visitors calling any `/api/v1/admin/*` endpoint recei
 | Google Books | `GET https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}&key=…` and `q=intitle:{t}+inauthor:{a}` | Only when `GOOGLE_BOOKS_API_KEY` is set. |
 | Wikipedia | `GET {WIKIPEDIA_BASE_URL}/w/rest.php/v1/search/title?q={query}&limit=3`; `GET {WIKIPEDIA_BASE_URL}/api/rest_v1/page/summary/{title}` | Identified `User-Agent`; extract truncated to 3,000 characters. |
 | Resend | `POST {RESEND_BASE_URL}/emails`, `Authorization: Bearer {RESEND_API_KEY}`, body `{ from: EMAIL_FROM, to, subject, html, text, headers }` | Digests carry `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. |
-| Google OAuth | Arctic `Google` provider: authorize `https://accounts.google.com/o/oauth2/v2/auth`; token `https://oauth2.googleapis.com/token` | The ID token comes directly from the token endpoint over TLS, so it's decoded without a separate signature check (OpenID Connect Core 1.0, section 3.1.3.7); `aud`, `iss`, `exp` and `email_verified` are still checked. |
+| Google OAuth | In-house client (`src/worker/services/auth/google.ts`): authorize `https://accounts.google.com/o/oauth2/v2/auth` (`response_type=code`, `code_challenge_method=S256`); token `https://oauth2.googleapis.com/token` (form POST with `code_verifier`) | The ID token comes directly from the token endpoint over TLS, so it's decoded without a separate signature check (OpenID Connect Core 1.0, section 3.1.3.7); `aud`, `iss`, `exp` and `email_verified` are still checked. |
 | Turnstile | `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` (form: `secret`, `response`, `remoteip`) | Must return `success: true` and an `action` of `magic_link`. |
 | Web Push | `POST {endpoint}` with `TTL: 86400`, `Urgency: normal`, `Content-Length: 0`, `Authorization: vapid t=<JWT>, k=<VAPID_PUBLIC_KEY>` | JWT is ES256 with claims `{ aud: <endpoint origin>, exp: now + 12 h, sub: VAPID_SUBJECT }`. A 404 or 410 response deletes the subscription. |
 
@@ -2326,7 +2326,7 @@ Members, pending users and visitors calling any `/api/v1/admin/*` endpoint recei
 ### 5.1 Design principles
 
 1. **Theme in the decoration, never in the usability.** Ornaments, crests, drop caps and wax seals decorate; forms, buttons, lists and errors stay modern and plain.
-2. **A reading room, not a costume party.** Warm parchment, iron-gall ink, oxblood and forest green. Gold is an accent, never a background for text.
+2. **A reading room by candlelight, not a costume party.** Near-black and cream first, like a library after dark; parchment, oxblood and forest green in the light theme. Quiet, minimal layouts with square edges; the medieval touch comes from calligraphic headings and hand-drawn, quill-like ornaments. Gold is an accent, never a background for text.
 3. **Plain words for actions and errors; flavour for headings and celebrations.** "Make an offer", "Couldn't save. Try again." versus "Your shelves await their first tome."
 4. **Mobile-first and one-handed.** Primary actions sit at the bottom on phones; touch targets are at least 44×44 px.
 5. **Every state is designed:** loading, empty, error, offline, success (§5.6).
@@ -2334,28 +2334,28 @@ Members, pending users and visitors calling any `/api/v1/admin/*` endpoint recei
 
 ### 5.2 Design tokens
 
-Tokens live in `src/web/styles/tokens.css` as CSS custom properties exposed to Tailwind 4 via `@theme`. The dark theme ("Candlelight") swaps values under `[data-theme="dark"]`, and under `prefers-color-scheme: dark` when the member's choice is `system`. The choice is stored in `localStorage` key `sd_theme` (`light`, `dark`, `system`) and applied before first paint by `public/theme-init.js` (an external file, so the CSP needs no inline script).
+Tokens live in `src/web/styles/tokens.css` as CSS custom properties exposed to Tailwind 4 via `@theme`. The dark theme ("Candlelight") swaps values under `[data-theme="dark"]`, and under `prefers-color-scheme: dark` when the member's choice is `system`. **Candlelight is the default:** with no stored choice the app opens in dark. The choice is stored in `localStorage` key `sd_theme` (`light`, `dark`, `system`; absent means `dark`) and applied before first paint by `public/theme-init.js` (an external file, so the CSP needs no inline script).
 
 #### 5.2.1 Colour
 
 | Token | Light ("Parchment") | Dark ("Candlelight") | Use |
 |---|---|---|---|
-| `--color-bg` | `#F6EFDF` | `#1A140F` | Page background |
-| `--color-surface` | `#FFFBF2` | `#241C15` | Cards, sheets, dialogs |
-| `--color-surface-2` | `#EFE4CC` | `#2E241B` | Subtle sections, input backgrounds |
-| `--color-ink` | `#2A1F16` | `#F2E8D5` | Primary text |
-| `--color-ink-muted` | `#5A4836` | `#CDBB9C` | Secondary text |
-| `--color-ink-subtle` | `#6E5A45` | `#B3A083` | Captions, placeholders, metadata |
+| `--color-bg` | `#F6EFDF` | `#0B0907` | Page background |
+| `--color-surface` | `#FFFBF2` | `#16120E` | Cards, sheets, dialogs |
+| `--color-surface-2` | `#EFE4CC` | `#211B15` | Subtle sections, input backgrounds |
+| `--color-ink` | `#2A1F16` | `#F3EFE7` | Primary text |
+| `--color-ink-muted` | `#5A4836` | `#CFC6B6` | Secondary text |
+| `--color-ink-subtle` | `#6E5A45` | `#A89E8E` | Captions, placeholders, metadata |
 | `--color-primary` | `#7B1E2B` (oxblood) | `#E0A64B` (candle gold) | Primary buttons, active nav |
 | `--color-primary-hover` | `#621722` | `#EBB866` | Primary hover and pressed |
-| `--color-on-primary` | `#FFF8EC` | `#1A140F` | Text on primary |
+| `--color-on-primary` | `#FFF8EC` | `#0B0907` | Text on primary |
 | `--color-accent` | `#2F5141` (forest) | `#8FBF9F` | Secondary emphasis, "Open to offers" tag |
-| `--color-on-accent` | `#FFF8EC` | `#1A140F` | Text on accent |
+| `--color-on-accent` | `#FFF8EC` | `#0B0907` | Text on accent |
 | `--color-link` | `#7B1E2B` | `#F0C27A` | Links (always underlined in body text) |
 | `--color-gold` | `#8A6516` | `#E0A64B` | Gold text accents (tier names, prices) |
 | `--color-gold-deco` | `#B8892B` | `#C9953E` | **Decorative only** (ornaments, dividers); never text |
-| `--color-border` | `#D9C9A8` | `#3D3125` | Decorative dividers (never the only boundary of a control) |
-| `--color-border-strong` | `#8C7457` | `#8A7559` | Input and control boundaries |
+| `--color-border` | `#D9C9A8` | `#2E271F` | Decorative dividers (never the only boundary of a control) |
+| `--color-border-strong` | `#8C7457` | `#857B6C` | Input and control boundaries |
 | `--color-focus` | `#1D3F73` | `#9EC1F2` | Focus ring |
 | `--color-success` | `#2E6B3F` | `#7CC48F` | Success text and icons |
 | `--color-warning` | `#8A5A00` | `#E6B450` | Warning text and icons |
@@ -2366,16 +2366,16 @@ Tokens live in `src/web/styles/tokens.css` as CSS custom properties exposed to T
 
 | Pair | Light | Dark | Target |
 |---|---|---|---|
-| ink on bg / surface / surface-2 | 14.04 / 15.57 / 12.74 | 15.01 / 13.80 / 12.48 | ≥ 4.5 |
-| ink-muted on bg / surface / surface-2 | 7.59 / 8.42 / 6.89 | 9.72 / 8.93 / 8.08 | ≥ 4.5 |
-| ink-subtle on bg / surface | 5.71 / 6.33 | 7.19 / 6.61 | ≥ 4.5 |
-| on-primary on primary / primary-hover | 9.64 / 11.95 | 8.45 / 10.06 | ≥ 4.5 |
-| on-accent on accent | 8.38 | 8.79 | ≥ 4.5 |
-| link on bg / surface | 8.89 / 9.86 | 11.04 / 10.15 | ≥ 4.5 |
-| gold on surface | 5.14 | 7.77 | ≥ 4.5 |
-| border-strong on bg / surface | 3.86 / 4.28 | 4.14 / 3.81 | ≥ 3.0 (non-text) |
-| focus on bg / surface | 9.12 / 10.11 | 9.87 / 9.08 | ≥ 3.0 (non-text) |
-| success / warning / danger / info on surface | 6.18 / 5.74 / 7.28 / 8.29 | 8.11 / 8.79 / 6.93 / 8.71 | ≥ 4.5 |
+| ink on bg / surface / surface-2 | 14.04 / 15.57 / 12.74 | 17.33 / 16.25 / 14.86 | ≥ 4.5 |
+| ink-muted on bg / surface / surface-2 | 7.59 / 8.42 / 6.89 | 11.74 / 11.01 / 10.07 | ≥ 4.5 |
+| ink-subtle on bg / surface | 5.71 / 6.33 | 7.52 / 7.05 | ≥ 4.5 |
+| on-primary on primary / primary-hover | 9.64 / 11.95 | 9.21 / 10.96 | ≥ 4.5 |
+| on-accent on accent | 8.38 | 9.58 | ≥ 4.5 |
+| link on bg / surface | 8.89 / 9.86 | 12.02 / 11.27 | ≥ 4.5 |
+| gold on surface | 5.14 | 8.63 | ≥ 4.5 |
+| border-strong on bg / surface | 3.86 / 4.28 | 4.78 / 4.48 | ≥ 3.0 (non-text) |
+| focus on bg / surface | 9.12 / 10.11 | 10.76 / 10.08 | ≥ 3.0 (non-text) |
+| success / warning / danger / info on surface | 6.18 / 5.74 / 7.28 / 8.29 | 9.01 / 9.77 / 7.70 / 9.67 | ≥ 4.5 |
 
 **Semantic mappings**
 - Demand level: `quiet` → ink-subtle, `stirring` → info, `in_demand` → warning, `hot` → danger. Each always pairs colour with a text label and an icon.
@@ -2386,7 +2386,8 @@ Tokens live in `src/web/styles/tokens.css` as CSS custom properties exposed to T
 
 | Role | Family | Weights | Used for |
 |---|---|---|---|
-| Display | **Cinzel** | 600, 700 | Wordmark, H1, H2, crest tier names, drop caps. Never for body text, forms or anything smaller than 20 px. |
+| Display | **Almendra** | 400, 700 | Calligraphic book hand. Wordmark, H1, H2, crest tier names, drop caps. Never for body text, forms or anything smaller than 20 px. |
+| Hand | **Caveat** | 500 | Handwritten marginalia only: hints ("Tap a book to see its name"), empty-state notes, annotations beside ornaments. At least 18 px; never for buttons, labels, prices, errors or anything a member must read to complete a task. |
 | Reading | **EB Garamond** | 400, 500, 400 italic | Tales, book descriptions, bios, legal pages (≥ 18 px). |
 | Interface | **Inter** | 400, 500, 600 | Navigation, buttons, forms, labels, metadata, prices (`font-variant-numeric: tabular-nums`). |
 
@@ -2398,20 +2399,20 @@ Tokens live in `src/web/styles/tokens.css` as CSS custom properties exposed to T
 | `text-lg` | 18 / 28 px | Reading text (EB Garamond) |
 | `text-xl` | 20 / 28 px | Card titles |
 | `text-2xl` | 24 / 32 px | H3 |
-| `text-3xl` | 30 / 36 px | H2 (Cinzel) |
-| `text-4xl` | 36 / 40 px | H1 on mobile (Cinzel) |
-| `text-5xl` | 48 / 52 px | H1 on desktop, landing hero (Cinzel) |
+| `text-3xl` | 30 / 36 px | H2 (Almendra) |
+| `text-4xl` | 36 / 40 px | H1 on mobile (Almendra) |
+| `text-5xl` | 48 / 52 px | H1 on desktop, landing hero (Almendra) |
 
-Font loading: `@fontsource` WOFF2 files (Latin and Latin Extended subsets), `font-display: swap`. Only Inter 400 and Cinzel 600 are preloaded. Fallback faces use `size-adjust` metric overrides to keep layout shift below the CLS budget.
+Font loading: `@fontsource` WOFF2 files (Latin and Latin Extended subsets), `font-display: swap`. Only Inter 400 and Almendra 400 are preloaded; Caveat loads on demand. Fallback faces use `size-adjust` metric overrides to keep layout shift below the CLS budget.
 
 #### 5.2.3 Space, shape, depth and motion
 
 | Group | Tokens |
 |---|---|
 | Spacing (4 px base) | `0`, `0.5`=2, `1`=4, `2`=8, `3`=12, `4`=16, `5`=20, `6`=24, `8`=32, `10`=40, `12`=48, `16`=64, `20`=80, `24`=96 px |
-| Radius | `sm` 4 px (badges), `md` 8 px (inputs, buttons), `lg` 12 px (cards), `xl` 20 px (bottom sheets), `full` (avatars, pills) |
+| Radius | Square by default: `none` 0 px (buttons, inputs, cards, dialogs, bottom sheets), `sm` 2 px (badges), `full` (avatars and the Scan wax-seal button only) |
 | Border | 1 px; featured cards add an inner double rule (CSS `outline` + `box-shadow` inset) |
-| Shadow (light) | `shadow-1` `0 1px 2px rgb(42 31 22 / .08)`; `shadow-2` `0 4px 12px rgb(42 31 22 / .10)`; `shadow-3` `0 12px 32px rgb(42 31 22 / .14)` |
+| Shadow (light) | Flat: buttons and cards have no shadow (boundaries come from 1 px borders). Only floating layers use `shadow-3` `0 12px 32px rgb(42 31 22 / .14)` (dialogs, sheets, dropdowns, toasts), so they stay clearly separate from the page. |
 | Shadow (dark) | Same offsets with `rgb(0 0 0 / .45)` |
 | Z-index | base 0, sticky 10, dropdown 20, bottom tabs 30, overlay 40, modal 50, toast 60 |
 | Motion | `fast` 120 ms, `base` 200 ms, `slow` 320 ms; easing `cubic-bezier(0.2, 0, 0, 1)`. Under `prefers-reduced-motion: reduce` all durations are 0 ms and decorative animation is off. |
@@ -2433,11 +2434,11 @@ Font loading: `@fontsource` WOFF2 files (Latin and Latin Extended subsets), `fon
 
 ### 5.3 Brand assets and ornament
 
-- **Wordmark:** "SHELFDOM" in Cinzel 700. The logo mark is an original SVG of three book spines forming castle battlements (a "keep").
+- **Wordmark:** "Shelfdom" in Almendra 700. The logo mark is an original SVG of three book spines forming castle battlements (a "keep").
 - **Crest avatars:** SVG heater shield generated from `crest_seed` by a seeded PRNG (mulberry32). Field colour from 6 palette tinctures; division (none, per pale, per fess, per bend, quarterly); charge (book, quill, key, tower, star, lantern, owl, scroll), all original line icons. **Re-roll** picks a new seed.
-- **Ornaments:** fleuron dividers, corner flourishes on featured cards, a three-line Cinzel drop cap on Tales, and a wax-seal badge for "Offer accepted", "Trade completed" and the Crest tier. All decorative ornaments are `aria-hidden="true"`.
+- **Ornaments:** drawn as hand-sketched, quill-like line art (single weight, 1.75 px stroke, round caps, slightly uneven paths), like doodles in a manuscript margin: fleuron dividers, corner flourishes on featured cards, curved hint arrows beside Caveat marginalia, a three-line Almendra drop cap on Tales, and a wax-seal badge for "Offer accepted", "Trade completed" and the Crest tier. All decorative ornaments are `aria-hidden="true"`.
 - **Imagery:** book covers come from Open Library or Google Books. Other illustrations (lantern, candle, empty shelf) are original line art. No stock photos of people, no copyrighted characters or third-party artwork.
-- **Fallback cover:** when a book has no cover, the app draws one (title in Cinzel on oxblood, author in Inter), so grids never show broken images.
+- **Fallback cover:** when a book has no cover, the app draws one (title in Almendra on oxblood, author in Inter), so grids never show broken images.
 
 ### 5.4 Shells and page templates
 
@@ -2445,9 +2446,9 @@ Font loading: `@fontsource` WOFF2 files (Latin and Latin Extended subsets), `fon
 |---|---|
 | `PublicShell` | Header (logo, Explore, How it works, Sign in / Join) and footer (About, Safety, Guidelines, Terms, Privacy, Contact, data attributions). |
 | `AppShell` | Header (logo, global search with "On your shelf" badges, notification bell, avatar menu), main content, bottom tabs on mobile or left rail on desktop, skip link. |
-| `AuthShell` | Centred card on parchment, no navigation. Used by login, verify and onboarding. |
+| `AuthShell` | Centred card on the page background, no navigation. Used by login, verify and onboarding. |
 
-Page header pattern: H1 in Cinzel, optional subtitle in Inter (muted), primary action at the top right on desktop or as a sticky bottom bar on mobile.
+Page header pattern: H1 in Almendra, optional subtitle in Inter (muted), primary action at the top right on desktop or as a sticky bottom bar on mobile.
 
 ### 5.5 Component inventory
 
@@ -2927,13 +2928,13 @@ No SSR or ISR in v1 (CPU budget, §3.1). Revisit after moving to Workers Paid if
 | Layer | Tooling | Scope | Location |
 |---|---|---|---|
 | Unit | Vitest (Node) | `src/shared` (normalization, fuzzy matching, ISBN, Crest maths, demand rules, FSA distance, money and date formatting), logger redaction, SEO escaping, VAPID JWT, error mapping, prompt-output parsers | `tests/unit` |
-| API integration | Vitest + `@cloudflare/vitest-pool-workers` (real `workerd`, Miniflare D1, Queues and rate-limit bindings; migrations applied per file; outbound HTTP intercepted with `fetchMock`) | Every endpoint: happy path, validation, permissions per role, business rules, idempotency, rate limits; queue consumers; cron handlers; schema-drift check; EXPLAIN checks | `tests/integration` |
+| API integration | Vitest + `@cloudflare/vitest-pool-workers` (real `workerd`, Miniflare D1, Queues and rate-limit bindings; migrations applied per file; outbound HTTP intercepted with a Vitest `fetch` stub) | Every endpoint: happy path, validation, permissions per role, business rules, idempotency, rate limits; queue consumers; cron handlers; schema-drift check; EXPLAIN checks | `tests/integration` |
 | Component | Vitest (jsdom) + React Testing Library + `user-event` + `vitest-axe` | Forms and validation messages, offer composer, scan review, loading/empty/error states, accessibility of components | `tests/components` |
 | End-to-end | Playwright: Chromium (desktop), WebKit (iPhone 13 profile), Firefox (desktop) | Journeys J1 to J11, public SEO pages, axe sweep on every route in both themes | `tests/e2e` |
 | Performance | Lighthouse CI + bundle-size check on `dist/` | PERF-02, PERF-03 | CI |
 | Design tokens | `scripts/check-contrast.ts` | A11Y-01 for every pair in §5.2.1 | CI |
 
-**External services in tests.** Production code reads every upstream base URL from the environment (`GEMINI_BASE_URL`, `OPEN_LIBRARY_BASE_URL`, `COVERS_BASE_URL`, `WIKIPEDIA_BASE_URL`, `RESEND_BASE_URL`). Integration tests intercept those calls with `fetchMock`. End-to-end tests run a fake upstream server (`tests/e2e/fake-upstream/server.ts`, port 9100) that serves fixture responses for Gemini, Open Library, Wikipedia and Resend, and exposes `GET /__emails?to=` so tests can read sign-in links. Turnstile uses Cloudflare's documented always-pass test keys. Google OAuth is covered by integration tests only. Test doubles exist only under `tests/`; production code contains no mock branches.
+**External services in tests.** Production code reads every upstream base URL from the environment (`GEMINI_BASE_URL`, `OPEN_LIBRARY_BASE_URL`, `COVERS_BASE_URL`, `WIKIPEDIA_BASE_URL`, `RESEND_BASE_URL`). Integration tests intercept those calls with a Vitest stub of `fetch` (`vi.spyOn(globalThis, "fetch")`). End-to-end tests run a fake upstream server (`tests/e2e/fake-upstream/server.ts`, port 9100) that serves fixture responses for Gemini, Open Library, Wikipedia and Resend, and exposes `GET /__emails?to=` so tests can read sign-in links. Turnstile uses Cloudflare's documented always-pass test keys. Google OAuth is covered by integration tests only. Test doubles exist only under `tests/`; production code contains no mock branches.
 
 **Coverage thresholds** (Vitest v8 provider; CI fails below): `src/shared` ≥ 90% lines, `src/worker` ≥ 80%, `src/web` ≥ 70%.
 
@@ -3689,4 +3690,7 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0-draft | 2026-12-05 | Initial specification for founder review. |
 | 1.0 | 2026-12-06 | Founder approval. Q-02 to Q-07 answered as recommended (D-08 to D-13), A-01 to A-15 accepted (D-14), Q-01 (domain) left open. Phase 2 begins with M1. |
 | 1.0.1 | 2026-12-06 | §6.5: `upgrade-insecure-requests` omitted for `http://localhost` origins only (founder-approved; WebKit breaks local development otherwise). §3.2 tooling, found at M1: `@cloudflare/vitest-pool-workers` was renamed `@cloudflare/vitest-plugin` (same tool); `@oslojs/crypto` is deprecated on npm, so hashing and random tokens use the built-in Web Crypto API instead. §9 M1: the M1 pre-render also writes `robots.txt` (§7.4 rules), because M1 acceptance criterion 8 (Lighthouse SEO ≥ 95) fails without it; the `Sitemap:` line is added in M6 together with the sitemaps. |
+| 1.0.2 | 2026-12-07 | Visual refresh requested by the founder, blending a reference site (black and cream, handwritten type, square edges, doodle line art) with the medieval theme. §5.1 principle 2 reworded. §5.2: Candlelight (dark) becomes the default theme with near-black and cream values (contrast re-verified, all pairs pass); Parchment (light) unchanged. §5.2.2 and §3.2: Cinzel replaced by Almendra (display); Caveat added for handwritten marginalia only; Inter and EB Garamond unchanged. §5.2.3: square corners, flat buttons and cards, shadows only on floating layers. §5.3 and §5.4: wordmark, drop cap and fallback cover use Almendra; ornaments drawn as hand-sketched line art. Founder chose each option and approved on 2026-12-07. |
+| 1.0.3 | 2026-12-07 | Found at M2, founder-approved: Arctic is marked "no longer supported" on npm (§3.8 rule 9), so §3.2 and §4.9 replace it with a small in-house Google OAuth client (PKCE + `state`, Web Crypto); behaviour and checks unchanged. §8.1: the renamed Cloudflare test plugin has no `fetchMock`, so integration tests stub `fetch` with Vitest instead. §4.9 Turnstile: Cloudflare's test keys return no `action`, so a result flagged `result_with_testing_key` is accepted outside production only; production always requires `action = magic_link`. |
+| 1.0.4 | 2026-12-08 | Found at M2, founder-approved: §6.5 cross-site request protection is a small custom middleware instead of Hono `csrf()`, so a state-changing request with a missing Origin is also refused and errors use the §4.6 envelope. §4.10 area label: the part after a slash inside brackets is dropped ("Scarborough (Malvern / Rouge River)" shows as "Scarborough (Malvern) area"), and Canada Post "Reserved" FSAs (for example H0H) are left out of the bundled dataset. §8.1 coverage: the Worker integration suites also run under Node with a SQLite D1 test double, so Worker code counts toward the 80% threshold. FR-AUTH-03: the email link carries the post-sign-in path with the token in the URL fragment (`#token=…&next=…`). |
 

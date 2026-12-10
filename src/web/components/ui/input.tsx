@@ -2,7 +2,7 @@ import type { InputHTMLAttributes } from "react";
 import { cn } from "../../lib/cn.ts";
 
 export const CONTROL_CLASSES =
-  "w-full rounded-md border border-border-strong bg-surface px-3 text-base text-ink transition-colors duration-(--motion-fast) placeholder:text-ink-subtle hover:border-ink-muted disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-70 aria-invalid:border-danger aria-invalid:border-2";
+  "w-full border border-border-strong bg-surface px-3 text-base text-ink transition-colors duration-(--motion-fast) placeholder:text-ink-subtle hover:border-ink-muted disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-70 aria-invalid:border-danger aria-invalid:border-2";
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   /** `numeric` shows a "$" prefix and the decimal keypad (§5.5). */

@@ -12,8 +12,8 @@ export function Card({ featured = false, as = "div", className, ...props }: Card
   return (
     <Component
       className={cn(
-        "rounded-lg border border-border bg-surface p-5 text-ink",
-        featured ? "card-featured p-7" : "shadow-1",
+        "border border-border bg-surface p-5 text-ink",
+        featured && "card-featured p-7",
         className,
       )}
       {...props}

@@ -52,6 +52,10 @@ export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
   const logger = c.get("logger") ?? createLogger();
   if (isAppError(error)) {
     if (error.status >= 500) logger.error("app_error", { code: error.code, error });
+    if (error.code === "RATE_LIMITED") {
+      const retryAfter = (error.details as { retryAfter?: unknown } | undefined)?.retryAfter;
+      c.header("Retry-After", String(typeof retryAfter === "number" ? retryAfter : 60));
+    }
     return respond(c, error.code, error.message, error.details);
   }
   if (error instanceof HTTPException) {

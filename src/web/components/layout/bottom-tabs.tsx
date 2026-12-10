@@ -43,7 +43,7 @@ export function BottomTabs({ unreadMessages = 0 }: { unreadMessages?: number }) 
         <span aria-hidden="true">{tab.icon}</span>
         <span>{tab.label}</span>
         {tab.badge ? (
-          <span className="absolute top-1 right-1 min-w-5 rounded-full bg-primary px-1 text-center font-semibold text-[0.6875rem] text-on-primary leading-5">
+          <span className="absolute top-1 right-1 min-w-5 rounded-sm bg-primary px-1 text-center font-semibold text-[0.6875rem] text-on-primary leading-5">
             {tab.badge > 99 ? "99+" : tab.badge}
             <span className="sr-only">{` ${t("a11y.unreadBadge", { count: tab.badge })}`}</span>
           </span>
@@ -55,7 +55,7 @@ export function BottomTabs({ unreadMessages = 0 }: { unreadMessages?: number }) 
   return (
     <nav
       aria-label={t("a11y.mainNavigation")}
-      className="fixed inset-x-0 bottom-0 z-(--z-tabs) border-border border-t bg-surface pb-[env(safe-area-inset-bottom)] shadow-2 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-(--z-tabs) border-border border-t bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul className="mx-auto flex max-w-xl items-end">
         {first ? renderTab(first) : null}
