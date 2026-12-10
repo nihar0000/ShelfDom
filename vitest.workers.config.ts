@@ -17,6 +17,8 @@ export default defineConfig({
           GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
           GOOGLE_CLIENT_SECRET: "test-google-secret",
           RESEND_API_KEY: "re_test_key",
+          // Pinned so a local .dev.vars override (e.g. the fake email server) can't leak into tests.
+          RESEND_BASE_URL: "https://api.resend.com",
           TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
           LOG_HASH_SALT: "test-log-hash-salt",
         },

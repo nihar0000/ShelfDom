@@ -15,7 +15,11 @@ export function csrfProtection(): MiddlewareHandler<AppEnv> {
     if (SAFE_METHODS.has(c.req.method)) return next();
     if (c.req.header("Origin") !== c.get("config").APP_ORIGIN) throw new AppError("CSRF_REJECTED");
     const contentType = c.req.header("Content-Type");
-    const hasBody = c.req.raw.body !== null;
+    // Judge by the headers (RFC 9110 §6.4.1): some runtimes, such as the Vite dev
+    // proxy, hand bodiless POSTs (logout) an empty, non-null body stream.
+    const length = Number(c.req.header("Content-Length") ?? "0");
+    const hasBody =
+      length > 0 || Number.isNaN(length) || c.req.header("Transfer-Encoding") !== undefined;
     if ((hasBody || contentType) && !/^application\/json\b/i.test(contentType ?? "")) {
       throw new AppError("UNSUPPORTED_MEDIA_TYPE");
     }
