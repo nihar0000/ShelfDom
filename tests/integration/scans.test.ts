@@ -203,6 +203,33 @@ describe("J2 shelf scan, matching and confirmation", () => {
     expect(quota.resetsAt).toBe(new Date((dayBucket(T0) + 1) * DAY_MS).toISOString());
   });
 
+  it("FR-CAT-11 retries Open Library by title alone when title + author finds nothing", async () => {
+    const { upload, sent, queue, clock, call, cookie } = await setup();
+    fakes.gemini.push({
+      kind: "books",
+      books: [book("THE COURAGE TO BE DISLIKED", "ICHIRO KISHIMI AND FUMITAKE KOGA", 1, 1)],
+    });
+    // Open Library's record spells the authors differently, so the author filter finds nothing.
+    fakes.olSearch = (params) =>
+      params.has("author")
+        ? []
+        : [
+            {
+              key: "/works/OL9200W",
+              title: "The Courage to Be Disliked",
+              author_name: ["Kishimi Ichirō", "Koga Fumitake"],
+              cover_i: 9,
+            },
+          ];
+
+    const scan = await (await upload()).json<Scan>();
+    await drainJobs(sent, queue, () => clock.now);
+    const ready = await (await call(`/api/v1/scans/${scan.id}`, { cookie })).json<Scan>();
+    expect(fakes.olSearchCalls.map((params) => params.has("author"))).toEqual([true, false]);
+    expect(ready.items[0]?.match?.work.title).toBe("The Courage to Be Disliked");
+    expect(ready.items[0]?.status).not.toBe("unmatched");
+  });
+
   it("E-2.5 flags a match already on the member's shelf as a duplicate", async () => {
     const { upload, sent, queue, clock, call, cookie, user } = await setup();
     const workId = newId("wrk", T0);

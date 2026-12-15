@@ -6,12 +6,14 @@
  * - `lookupIsbn`: D1, then Open Library, then Google Books.
  */
 import { and, eq, inArray, ne } from "drizzle-orm";
+import { popularity } from "../../../shared/crest.ts";
 import {
   bestCandidate,
   type CandidateScore,
   classifyMatch,
   MATCH_SCORE_THRESHOLD,
   type MatchStatus,
+  outranks,
   REVIEW_SCORE_THRESHOLD,
 } from "../../../shared/fuzzy.ts";
 import { normKey } from "../../../shared/text.ts";
@@ -64,13 +66,24 @@ export interface ItemMatch {
   isDuplicate: boolean;
 }
 
-/** Worst-case subrequests to match one item upstream: Open Library + Google Books, 3 each. */
-export const SUBREQUESTS_PER_ITEM = 6;
+/**
+ * Worst-case subrequests to match one item upstream (FR-CAT-11): two Open
+ * Library searches (title + author, then title alone) and one Google Books
+ * search, 3 each.
+ */
+export const SUBREQUESTS_PER_ITEM = 9;
+
+interface CandidateFields {
+  title: string;
+  authors: string[];
+  hasCover: boolean;
+  popularity: number | null;
+}
 
 type Candidate =
-  | { kind: "local"; row: WorkRow; title: string; authors: string[]; hasCover: boolean }
-  | { kind: "ol"; doc: OlSearchDoc; title: string; authors: string[]; hasCover: boolean }
-  | { kind: "gb"; volume: GoogleVolume; title: string; authors: string[]; hasCover: boolean };
+  | ({ kind: "local"; row: WorkRow } & CandidateFields)
+  | ({ kind: "ol"; doc: OlSearchDoc } & CandidateFields)
+  | ({ kind: "gb"; volume: GoogleVolume } & CandidateFields);
 
 const fromRow = (row: WorkRow): Candidate => ({
   kind: "local",
@@ -78,6 +91,7 @@ const fromRow = (row: WorkRow): Candidate => ({
   title: row.title,
   authors: row.authors,
   hasCover: row.coverId !== null || row.coverUrl !== null,
+  popularity: popularity(row),
 });
 const fromDoc = (doc: OlSearchDoc): Candidate => ({
   kind: "ol",
@@ -85,6 +99,11 @@ const fromDoc = (doc: OlSearchDoc): Candidate => ({
   title: doc.title,
   authors: doc.author_name ?? [],
   hasCover: doc.cover_i !== undefined,
+  popularity: popularity({
+    readinglogCount: doc.readinglog_count ?? null,
+    ratingsCount: doc.ratings_count ?? null,
+    editionCount: doc.edition_count ?? null,
+  }),
 });
 const fromVolume = (volume: GoogleVolume): Candidate => ({
   kind: "gb",
@@ -92,6 +111,7 @@ const fromVolume = (volume: GoogleVolume): Candidate => ({
   title: volume.volumeInfo.title,
   authors: volume.volumeInfo.authors ?? [],
   hasCover: volume.volumeInfo.imageLinks?.thumbnail !== undefined,
+  popularity: null,
 });
 
 interface Best {
@@ -103,8 +123,9 @@ function pick(item: ItemToMatch, candidates: readonly Candidate[]): Best | null 
   return bestCandidate(item.rawTitle, item.rawAuthor, candidates);
 }
 
-const better = (a: Best | null, b: Best | null) =>
-  !a ? b : !b ? a : b.score.score > a.score.score ? b : a;
+/** FR-CAT-04 order across sources; `a` (searched first) wins a full tie. */
+const better = (title: string, a: Best | null, b: Best | null) =>
+  !a ? b : !b ? a : outranks(title, b, a) ? b : a;
 
 /**
  * Match up to `items.length` items, stopping early when the subrequest budget
@@ -133,11 +154,14 @@ export async function matchScanItems(
     let best = pick(item, localCandidates);
     if (!best || best.score.score < MATCH_SCORE_THRESHOLD) {
       if (budget.remaining - reserve < SUBREQUESTS_PER_ITEM) break;
-      const docs = await searchByTitleAuthor(config, item.rawTitle, item.rawAuthor, budget);
-      best = better(best, pick(item, docs.map(fromDoc)));
+      let docs = await searchByTitleAuthor(config, item.rawTitle, item.rawAuthor, budget);
+      // FR-CAT-11: catalogue author spellings vary, so retry by title alone.
+      if (docs.length === 0 && item.rawAuthor)
+        docs = await searchByTitleAuthor(config, item.rawTitle, null, budget);
+      best = better(item.rawTitle, best, pick(item, docs.map(fromDoc)));
       if ((!best || best.score.score < REVIEW_SCORE_THRESHOLD) && isGoogleBooksEnabled(config)) {
         const volumes = await volumesByTitleAuthor(config, item.rawTitle, item.rawAuthor, budget);
-        best = better(best, pick(item, volumes.map(fromVolume)));
+        best = better(item.rawTitle, best, pick(item, volumes.map(fromVolume)));
       }
     }
     chosen.set(item.id, best);

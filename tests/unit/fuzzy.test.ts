@@ -117,6 +117,12 @@ describe("§13.4 normalization rules", () => {
     expect(normAuthorLastName("King, Stephen")).toBe("king");
   });
 
+  it("§13.4 removes parenthesised roles before taking the last name", () => {
+    expect(normAuthorLastName("Paulo Coelho (Author)")).toBe("coelho");
+    expect(normAuthorLastName("Alan R. Clarke (Translator)")).toBe("clarke");
+    expect(normAuthorLastName("(Editor)")).toBe("");
+  });
+
   it("§2.1 slugs are ASCII, lowercase and hyphenated", () => {
     expect(slugify("The Name of the Wind")).toBe("the-name-of-the-wind");
     expect(slugify("Cien años de soledad")).toBe("cien-anos-de-soledad");
@@ -162,14 +168,60 @@ describe("FR-CAT-04 candidate scoring", () => {
     expect(scoreCandidate("Dune", "Herbert", { ...dune, hasCover: true }).score).toBe(100);
   });
 
-  it("FR-CAT-04 picks the best candidate, first wins ties", () => {
+  it("FR-CAT-04 ties go to the closest title, then the first candidate", () => {
     const candidates = [
       { title: "Dune Messiah", authors: ["Frank Herbert"], hasCover: false, key: "a" },
       { title: "Dune", authors: ["Frank Herbert"], hasCover: true, key: "b" },
       { title: "Dune", authors: ["Frank Herbert"], hasCover: true, key: "c" },
     ];
-    expect(bestCandidate("Dune", "Frank Herbert", candidates)?.candidate.key).toBe("a");
+    expect(bestCandidate("Dune", "Frank Herbert", candidates)?.candidate.key).toBe("b");
     expect(bestCandidate("Dune", "Frank Herbert", [])).toBeNull();
+  });
+
+  it("FR-CAT-04 ties on closeness go to the more popular work (unknown is lowest)", () => {
+    const candidates = [
+      { title: "Dune", authors: ["Frank Herbert"], hasCover: true, popularity: null, key: "a" },
+      { title: "Dune", authors: ["Frank Herbert"], hasCover: true, popularity: 10, key: "b" },
+      { title: "Dune", authors: ["Frank Herbert"], hasCover: true, popularity: 900, key: "c" },
+    ];
+    expect(bestCandidate("Dune", "Frank Herbert", candidates)?.candidate.key).toBe("c");
+  });
+
+  it("FR-CAT-04 staging case: The Alchemist beats its graphic novel and study guides", () => {
+    const candidates = [
+      {
+        title: "The Alchemist Graphic Novel",
+        authors: ["Paulo Coelho"],
+        hasCover: true,
+        key: "gn",
+      },
+      { title: "Sparknotes The Alchemist", authors: ["Paulo Coelho"], hasCover: true, key: "sn" },
+      { title: "The Alchemist", authors: ["Paulo Coelho (Author)"], hasCover: true, key: "real" },
+    ];
+    expect(bestCandidate("THE ALCHEMIST", "Paulo Coelho", candidates)?.candidate.key).toBe("real");
+  });
+
+  it("FR-CAT-04 staging case: a single book beats the boxed set containing its title", () => {
+    const candidates = [
+      {
+        title: "Complete Courage to Be Disliked Duology Boxed Set",
+        authors: ["Ichirō Kishimi", "Fumitake Koga"],
+        hasCover: true,
+        key: "box",
+      },
+      {
+        title: "Courage to Be Disliked",
+        authors: ["Ichiro Kishimi", "Fumitake Koga"],
+        hasCover: true,
+        key: "book",
+      },
+    ];
+    const best = bestCandidate(
+      "COURAGE TO BE DISLIKED",
+      "Ichiro Kishimi and Fumitake Koga",
+      candidates,
+    );
+    expect(best?.candidate.key).toBe("book");
   });
 });
 

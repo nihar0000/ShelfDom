@@ -70,6 +70,8 @@ export function normTitle(title: string): string {
  */
 export function normAuthorLastName(author: string | null | undefined): string {
   if (!author) return "";
+  // §13.4: drop roles such as "(Author)" or "(Translator)" first.
+  author = author.replace(/\([^)]*\)/g, " ");
   // "King, Stephen" puts the last name first, but "Stephen King, Jr." doesn't.
   const [head = "", tail = ""] = author.split(",", 2);
   const tailIsSuffix = NAME_SUFFIXES.has(normalizeForMatch(tail));

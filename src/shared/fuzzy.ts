@@ -52,6 +52,8 @@ export interface MatchCandidate {
   title: string;
   authors: readonly string[];
   hasCover: boolean;
+  /** FR-CREST-01 popularity `p`, used only to break ties; null or absent when unknown. */
+  popularity?: number | null;
 }
 
 export interface CandidateScore {
@@ -95,16 +97,39 @@ export function classifyMatch(score: number, aiConfidence: number): MatchStatus 
   return "unmatched";
 }
 
-/** The best-scoring candidate (first wins ties), or null when there are none. */
+export interface Scored<T extends MatchCandidate> {
+  candidate: T;
+  score: CandidateScore;
+}
+
+/**
+ * FR-CAT-04 order: higher score, then the closer title (fewest extra words),
+ * then higher popularity (unknown lowest). True only when `b` strictly beats
+ * `a`, so the first candidate wins a full tie.
+ */
+export function outranks(
+  extractedTitle: string,
+  b: Scored<MatchCandidate>,
+  a: Scored<MatchCandidate>,
+): boolean {
+  if (b.score.score !== a.score.score) return b.score.score > a.score.score;
+  const title = normTitle(extractedTitle);
+  const closeB = ratio(title, normTitle(b.candidate.title));
+  const closeA = ratio(title, normTitle(a.candidate.title));
+  if (closeB !== closeA) return closeB > closeA;
+  return (b.candidate.popularity ?? -1) > (a.candidate.popularity ?? -1);
+}
+
+/** The best candidate in FR-CAT-04 order, or null when there are none. */
 export function bestCandidate<T extends MatchCandidate>(
   extractedTitle: string,
   extractedAuthor: string | null,
   candidates: readonly T[],
-): { candidate: T; score: CandidateScore } | null {
-  let best: { candidate: T; score: CandidateScore } | null = null;
+): Scored<T> | null {
+  let best: Scored<T> | null = null;
   for (const candidate of candidates) {
-    const score = scoreCandidate(extractedTitle, extractedAuthor, candidate);
-    if (!best || score.score > best.score.score) best = { candidate, score };
+    const next = { candidate, score: scoreCandidate(extractedTitle, extractedAuthor, candidate) };
+    if (!best || outranks(extractedTitle, next, best)) best = next;
   }
   return best;
 }
