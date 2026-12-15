@@ -49,6 +49,7 @@ export function normalizeForMatch(value: string): string {
     .normalize("NFKD")
     .replace(DIACRITICS, "")
     .toLowerCase()
+    .replace(/&/g, " and ")
     .replace(APOSTROPHES, "")
     .replace(NON_ALPHANUMERIC, " ")
     .trim()
@@ -69,9 +70,28 @@ export function normTitle(title: string): string {
  */
 export function normAuthorLastName(author: string | null | undefined): string {
   if (!author) return "";
-  const raw = author.includes(",") ? (author.split(",")[0] ?? "") : author;
-  const tokens = normalizeForMatch(raw).split(" ").filter(Boolean);
+  // "King, Stephen" puts the last name first, but "Stephen King, Jr." doesn't.
+  const [head = "", tail = ""] = author.split(",", 2);
+  const tailIsSuffix = NAME_SUFFIXES.has(normalizeForMatch(tail));
+  const raw = author.includes(",") && !tailIsSuffix ? head : author;
+  const tokens = normalizeForMatch(raw)
+    .split(" ")
+    .filter((token) => token.length > 0 && !NAME_SUFFIXES.has(token));
   return tokens.at(-1) ?? "";
+}
+
+/** §13.4: suffixes skipped when taking an author's last name. */
+const NAME_SUFFIXES: ReadonlySet<string> = new Set(["jr", "sr", "ii", "iii", "iv", "phd"]);
+
+/** URL slug for book pages (`/b/:workId/:slug`): ASCII, lowercase, hyphens, ≤ 60 characters. */
+export function slugify(value: string): string {
+  const slug = normalizeForMatch(value)
+    .replace(/[^a-z0-9 ]+/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 60)
+    .replace(/-+$/, "");
+  return slug.length > 0 ? slug : "book";
 }
 
 /** `norm_key = normTitle + "|" + normAuthorLastName` (FR-CAT-03). */

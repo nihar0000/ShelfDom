@@ -1,11 +1,14 @@
 /**
- * Fake upstream for end-to-end tests (SPEC.md §8.1), port 9100. M2 serves the
- * Resend stand-in; later milestones add Gemini, Open Library and Wikipedia.
+ * Fake upstream for end-to-end tests (SPEC.md §8.1), port 9100: Resend (M2),
+ * Gemini and Open Library (M3); Wikipedia joins in M5.
  * - `POST /emails` (Resend API shape) stores the message.
  * - `GET /__emails?to=` returns stored messages for an address, newest last.
+ * - `POST /v1beta/models/{model}:generateContent` (Gemini) reads the fixture spines.
+ * - `GET /search.json`, `/isbn/{isbn}.json`, `/works/{id}.json` (Open Library).
  * - `GET /__health` for Playwright's readiness check.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { geminiResponse, olEdition, olSearch, olWork } from "./catalog.ts";
 
 export const FAKE_UPSTREAM_PORT = 9100;
 
@@ -60,6 +63,22 @@ const server = createServer(async (req, res) => {
         200,
         emails.filter((email) => !to || email.to.toLowerCase() === to),
       );
+    }
+    if (req.method === "POST" && /^\/v1beta\/models\/[^/]+:generateContent$/.test(url.pathname)) {
+      if (!req.headers["x-goog-api-key"]) return json(res, 403, { message: "Missing API key" });
+      await readBody(req);
+      return json(res, 200, geminiResponse());
+    }
+    if (req.method === "GET" && url.pathname === "/search.json")
+      return json(res, 200, olSearch(url.searchParams));
+    const isbn = /^\/isbn\/(\d{13})\.json$/.exec(url.pathname)?.[1];
+    if (req.method === "GET" && isbn) {
+      const edition = olEdition(isbn);
+      return edition ? json(res, 200, edition) : json(res, 404, { error: "notfound" });
+    }
+    if (req.method === "GET" && /^\/works\/OL\d+W\.json$/.test(url.pathname)) {
+      const work = olWork(url.pathname.replace(/\.json$/, ""));
+      return work ? json(res, 200, work) : json(res, 404, { error: "notfound" });
     }
     return json(res, 404, { message: "Not found" });
   } catch {

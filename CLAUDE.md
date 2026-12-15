@@ -5,7 +5,7 @@ Shelfdom is a mobile-first, installable web app (PWA) for adult readers (18+) in
 ## Current status (handoff from a claude.ai planning chat, 2026-12-05)
 
 - **Phase 1 is complete.** `SPEC.md` was approved by the founder on 2026-12-06 (v1.0; see the §13.8 changelog for later amendments).
-- **Phase 2 is in progress.** M1 and M2 are approved (M2 on 2026-12-10, all 8 acceptance criteria met, including staging migrations and Google sign-in on staging). Don't start M3 until the founder says to proceed.
+- **Phase 2 is in progress.** M1, M2 and M3 are approved (M2 on 2026-12-10, including staging migrations and Google sign-in on staging; M3 on 2026-12-15, all 6 acceptance criteria met locally, not yet deployed to staging). Don't start M4 until the founder says to proceed.
 - Staging (`shelfdom-staging.shelfdom.workers.dev`) runs M2 with all five deployed secrets set. Email sign-in on staging can't deliver until a domain is verified in Resend (Q-01); `ADMIN_EMAILS` on staging is still a placeholder (needed from M5).
 - Founder answers to Q-02 to Q-07 are recorded as D-08 to D-13 in `SPEC.md` §0.2; A-01 to A-15 are accepted (D-14). **Q-01 (domain) is still open.**
 

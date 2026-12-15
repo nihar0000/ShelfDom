@@ -72,6 +72,38 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import("./pages/home.tsx")).HomePage }),
           },
           {
+            path: "library",
+            lazy: async () => ({ Component: (await import("./pages/library.tsx")).LibraryPage }),
+          },
+          {
+            path: "library/:copyId",
+            lazy: async () => ({
+              Component: (await import("./pages/copy-detail.tsx")).CopyDetailPage,
+            }),
+          },
+          {
+            path: "scan",
+            lazy: async () => ({ Component: (await import("./pages/scan.tsx")).ScanPage }),
+          },
+          {
+            path: "scan/:scanId",
+            lazy: async () => ({
+              Component: (await import("./pages/scan-review.tsx")).ScanReviewPage,
+            }),
+          },
+          {
+            path: "scans",
+            lazy: async () => ({ Component: (await import("./pages/scans.tsx")).ScansPage }),
+          },
+          {
+            path: "add",
+            lazy: async () => ({ Component: (await import("./pages/add.tsx")).AddPage }),
+          },
+          {
+            path: "check",
+            lazy: async () => ({ Component: (await import("./pages/check.tsx")).CheckPage }),
+          },
+          {
             path: "settings/profile",
             lazy: async () => ({
               Component: (await import("./pages/settings/profile.tsx")).ProfileSettingsPage,
@@ -82,6 +114,16 @@ export const routes: RouteObject[] = [
             lazy: async () => ({
               Component: (await import("./pages/settings/location.tsx")).LocationSettingsPage,
             }),
+          },
+        ],
+      },
+      {
+        // Book pages are public; members see them inside the AppShell (§2.1).
+        lazy: async () => ({ Component: (await guards()).EveryoneLayout }),
+        children: [
+          {
+            path: "b/:workId/:slug?",
+            lazy: async () => ({ Component: (await import("./pages/book.tsx")).BookPage }),
           },
         ],
       },

@@ -3,11 +3,14 @@
  * under tests/ only (CLAUDE.md: test doubles never live in production code).
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, expect, vi } from "vitest";
 import * as axeMatchers from "vitest-axe/matchers";
 
 expect.extend(axeMatchers);
+
+// Lazy route chunks load slowly under coverage and parallel workers; 1 s default flakes.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

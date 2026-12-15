@@ -13,6 +13,7 @@ import {
 } from "../shared/constants.ts";
 import type { Db } from "./db/client.ts";
 import type { UserRow } from "./db/schema.ts";
+import type { JobMessage } from "./jobs/messages.ts";
 import { AppError } from "./lib/app-error.ts";
 import type { Logger } from "./lib/logger.ts";
 
@@ -29,6 +30,10 @@ export interface Bindings {
   RL_AUTH: RateLimit;
   RL_READ: RateLimit;
   RL_WRITE: RateLimit;
+  /** §6.6 RL_SCAN: 3 shelf uploads per member per minute. */
+  RL_SCAN: RateLimit;
+  /** §4.8 job queue producer (`shelfdom-jobs`). */
+  JOBS: Queue<JobMessage>;
   APP_ENV: string;
   APP_ORIGIN: string;
   APP_DOMAIN: string;
@@ -62,6 +67,9 @@ export interface Bindings {
   RESEND_API_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   LOG_HASH_SALT?: string;
+  GEMINI_API_KEY?: string;
+  /** Optional: enables the Google Books fallback catalogue (FR-CAT-01). */
+  GOOGLE_BOOKS_API_KEY?: string;
 }
 
 const booleanString = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -80,6 +88,7 @@ const DEPLOYED_SECRETS = [
   "RESEND_API_KEY",
   "TURNSTILE_SECRET_KEY",
   "LOG_HASH_SALT",
+  "GEMINI_API_KEY",
 ] as const;
 
 export const configSchema = z
@@ -127,6 +136,8 @@ export const configSchema = z
     RESEND_API_KEY: optionalString,
     TURNSTILE_SECRET_KEY: optionalString,
     LOG_HASH_SALT: optionalString,
+    GEMINI_API_KEY: optionalString,
+    GOOGLE_BOOKS_API_KEY: optionalString,
   })
   .superRefine((config, ctx) => {
     if (config.APP_ENV === "development") return;

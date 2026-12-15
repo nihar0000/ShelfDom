@@ -51,6 +51,9 @@ export function isApiError(value: unknown, code?: ErrorCode): value is ApiError 
 export interface RequestOptions<T> {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  /** Sent as-is with its own type (the shelf photo upload, §4.7.8). */
+  rawBody?: { data: Blob; contentType: string };
+  headers?: Record<string, string>;
   schema?: z.ZodType<T>;
   signal?: AbortSignal;
 }
@@ -65,8 +68,11 @@ export async function api<T = unknown>(path: string, options: RequestOptions<T> 
       headers: {
         Accept: "application/json",
         ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(options.rawBody ? { "Content-Type": options.rawBody.contentType } : {}),
+        ...options.headers,
       },
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(options.rawBody ? { body: options.rawBody.data } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
     });
   } catch (error) {

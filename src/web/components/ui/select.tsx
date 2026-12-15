@@ -55,7 +55,8 @@ export function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-(--z-dropdown) max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden border border-border-strong bg-surface shadow-3"
+          // Above --z-modal: selects also open inside dialogs (the copy edit form).
+          className="z-[calc(var(--z-modal)+1)] max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden border border-border-strong bg-surface shadow-3"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (

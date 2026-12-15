@@ -1,7 +1,7 @@
 /**
  * CSRF and body type (SPEC.md §4.6, §6.5). Every request other than GET, HEAD
  * or OPTIONS must carry `Origin` equal to `APP_ORIGIN` (`403 CSRF_REJECTED`), and
- * a request body must be JSON (`415`). Hono's built-in `csrf()` only checks
+ * a request body must be JSON (`415`), except the shelf photo upload. Hono's built-in `csrf()` only checks
  * form-encoded bodies, so JSON requests would pass it; this check covers all.
  */
 import type { MiddlewareHandler } from "hono";
@@ -9,6 +9,8 @@ import type { AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+/** §4.7.8: the shelf photo upload takes JPEG or WebP bytes (the route checks the magic bytes). */
+const IMAGE_UPLOAD_PATH = "/api/v1/scans";
 
 export function csrfProtection(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
@@ -20,7 +22,11 @@ export function csrfProtection(): MiddlewareHandler<AppEnv> {
     const length = Number(c.req.header("Content-Length") ?? "0");
     const hasBody =
       length > 0 || Number.isNaN(length) || c.req.header("Transfer-Encoding") !== undefined;
-    if ((hasBody || contentType) && !/^application\/json\b/i.test(contentType ?? "")) {
+    const allowed =
+      c.req.method === "POST" && c.req.path === IMAGE_UPLOAD_PATH
+        ? /^image\/(jpeg|webp)\b/i
+        : /^application\/json\b/i;
+    if ((hasBody || contentType) && !allowed.test(contentType ?? "")) {
       throw new AppError("UNSUPPORTED_MEDIA_TYPE");
     }
     await next();

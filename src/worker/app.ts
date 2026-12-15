@@ -19,10 +19,13 @@ import {
 import { securityHeaders } from "./middleware/security-headers.ts";
 import { session } from "./middleware/session.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { bookRoutes } from "./routes/books.ts";
 import { configRoutes } from "./routes/config.ts";
 import { geoRoutes } from "./routes/geo.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { libraryRoutes } from "./routes/library.ts";
 import { meRoutes } from "./routes/me.ts";
+import { scanRoutes } from "./routes/scans.ts";
 
 export function createApp(options: RequestContextOptions = {}) {
   const app = new Hono<AppEnv>();
@@ -50,6 +53,9 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", geoRoutes);
   app.route("/api/v1", authRoutes);
   app.route("/api/v1", meRoutes);
+  app.route("/api/v1", bookRoutes);
+  app.route("/api/v1", libraryRoutes);
+  app.route("/api/v1", scanRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

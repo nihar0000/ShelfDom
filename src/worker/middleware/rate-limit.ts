@@ -8,7 +8,7 @@ import { RATE_LIMIT_PERIOD_SECONDS } from "../../shared/constants.ts";
 import type { AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 
-type LimiterName = "RL_AUTH" | "RL_READ" | "RL_WRITE";
+type LimiterName = "RL_AUTH" | "RL_READ" | "RL_WRITE" | "RL_SCAN";
 
 export function clientIp(c: Context<AppEnv>): string {
   return c.req.header("CF-Connecting-IP") ?? "unknown";

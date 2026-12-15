@@ -350,7 +350,12 @@ describe("§2.1 redirect rules", () => {
   });
 
   it("§2.1 an onboarded member opening onboarding goes home and sees the welcome state", async () => {
-    stubApi(makeMe());
+    // An empty library and no unfinished scans: the first-visit welcome (§5.6).
+    stubApi(makeMe(), (call) =>
+      call.path.startsWith("/library?") || call.path.startsWith("/scans?")
+        ? { body: { items: [], nextCursor: null } }
+        : undefined,
+    );
     const { router } = renderRoute("/onboarding");
     await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
     expect(

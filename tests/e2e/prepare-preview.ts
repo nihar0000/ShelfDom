@@ -23,6 +23,10 @@ const E2E_VARS: Record<string, string> = {
   // Cloudflare's documented always-pass Turnstile test secret.
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   LOG_HASH_SALT: "e2e-log-hash-salt",
+  // M3: Gemini and Open Library stand-ins (tests/e2e/fake-upstream/catalog.ts).
+  GEMINI_BASE_URL: "http://localhost:9100",
+  GEMINI_API_KEY: "e2e-gemini-key",
+  OPEN_LIBRARY_BASE_URL: "http://localhost:9100",
 };
 
 writeFileSync(
@@ -33,9 +37,10 @@ writeFileSync(
 );
 execSync("pnpm exec wrangler d1 migrations apply DB --local", { stdio: "inherit" });
 // Each run sends real (fake-delivered) sign-in emails; reset the local daily email cap
-// (§6.7, 95 a day) so repeated runs on one day don't hit EMAIL_UNAVAILABLE. Local database only.
+// (§6.7, 95 a day) and AI budget (§6.11.8, 200 a day) so repeated runs on one day don't
+// hit EMAIL_UNAVAILABLE or AI_BUDGET_EXHAUSTED. Local database only.
 execSync(
-  `pnpm exec wrangler d1 execute DB --local --command "DELETE FROM daily_counters WHERE key = 'emails_sent'"`,
+  `pnpm exec wrangler d1 execute DB --local --command "DELETE FROM daily_counters WHERE key IN ('emails_sent', 'ai_requests', 'ai_scan')"`,
   { stdio: "inherit" },
 );
 console.log("Preview prepared for end-to-end tests.");

@@ -50,6 +50,8 @@ export function uniqueEmail(prefix = "reader"): string {
 export interface CallOptions {
   method?: string;
   body?: unknown;
+  /** Sent as-is (for example image bytes); set Content-Type in `headers`. */
+  rawBody?: Uint8Array;
   cookie?: string;
   ip?: string;
   /** `null` sends no Origin header. Defaults to the app origin for unsafe methods. */
@@ -60,8 +62,12 @@ export interface CallOptions {
 const silentLogger = createLogger({}, { sink: () => {} });
 
 /** An app bound to `clock`; `envOverrides` replace bindings (for example `APP_ORIGIN`). */
-export function testApp(clock: TestClock, envOverrides: Partial<Bindings> = {}) {
-  const app = createApp({ clock: () => clock.now, logger: silentLogger });
+export function testApp(
+  clock: TestClock,
+  envOverrides: Partial<Bindings> = {},
+  logger = silentLogger,
+) {
+  const app = createApp({ clock: () => clock.now, logger });
   const bindings = { ...env, ...envOverrides };
   const origin = envOverrides.APP_ORIGIN ?? ORIGIN;
   return async function call(path: string, options: CallOptions = {}): Promise<Response> {
@@ -72,7 +78,7 @@ export function testApp(clock: TestClock, envOverrides: Partial<Bindings> = {}) 
     const sendOrigin =
       options.origin === undefined ? (method === "GET" ? null : origin) : options.origin;
     if (sendOrigin) headers.set("Origin", sendOrigin);
-    let body: string | undefined;
+    let body: string | Uint8Array | undefined = options.rawBody;
     if (options.body !== undefined) {
       body = JSON.stringify(options.body);
       if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");

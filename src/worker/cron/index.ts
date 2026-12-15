@@ -1,0 +1,23 @@
+/**
+ * Cron dispatcher (SPEC.md §4.8). Handlers only select IDs and update or
+ * enqueue, keeping CPU time minimal.
+ */
+import { createDb } from "../db/client.ts";
+import type { Bindings } from "../env.ts";
+import { createLogger } from "../lib/logger.ts";
+import { every15Min } from "./every-15-min.ts";
+
+export async function handleScheduled(
+  controller: Pick<ScheduledController, "cron" | "scheduledTime">,
+  env: Bindings,
+): Promise<void> {
+  const logger = createLogger({ cron: controller.cron });
+  const db = createDb(env.DB);
+  switch (controller.cron) {
+    case "*/15 * * * *":
+      await every15Min(db, controller.scheduledTime, logger);
+      break;
+    default:
+      logger.warn("cron_unknown");
+  }
+}

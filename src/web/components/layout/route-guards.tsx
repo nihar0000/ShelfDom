@@ -12,6 +12,8 @@ import { EmptyState } from "../ui/empty-state.tsx";
 import { ErrorState } from "../ui/error-state.tsx";
 import { Spinner } from "../ui/spinner.tsx";
 import { AppShell } from "./app-shell.tsx";
+import { GlobalSearch } from "./global-search.tsx";
+import { PublicShell } from "./public-shell.tsx";
 import { UserMenu } from "./user-menu.tsx";
 
 function FullPageStatus({ children }: { children: ReactNode }) {
@@ -76,7 +78,7 @@ export function MemberLayout({ allow = "member" }: { allow?: "member" | "suspend
         }
         const blocked = user.status === "suspended" && allow === "member";
         return (
-          <AppShell headerActions={<UserMenu user={user} />}>
+          <AppShell search={<GlobalSearch />} headerActions={<UserMenu user={user} />}>
             {blocked ? <SuspendedNotice /> : <Outlet context={user} />}
           </AppShell>
         );
@@ -98,6 +100,31 @@ export function PendingOnly() {
       }
     </WithSession>
   );
+}
+
+/**
+ * Pages open to everyone (the book page, §2.1): active members see them in the
+ * AppShell, everyone else in the PublicShell.
+ */
+export function EveryoneLayout() {
+  const session = useSession();
+  const user = session.data;
+  // Wait for the session so members don't see the public shell flash first.
+  if (session.isPending) {
+    return (
+      <FullPageStatus>
+        <Spinner label={t("guard.loading")} />
+      </FullPageStatus>
+    );
+  }
+  if (user && user.status === "active") {
+    return (
+      <AppShell search={<GlobalSearch />} headerActions={<UserMenu user={user} />}>
+        <Outlet context={user} />
+      </AppShell>
+    );
+  }
+  return <PublicShell />;
 }
 
 // Route-level components, so the router can load the guards as lazy chunks.

@@ -21,6 +21,12 @@ export function fakeDb(options: FakeDbOptions = {}): D1Database {
   } as unknown as D1Database;
 }
 
+/** A queue producer that drops messages (Node unit tests only). */
+export const discardingQueue = {
+  send: async () => {},
+  sendBatch: async () => {},
+} as unknown as Queue<never>;
+
 /** A rate limiter that always allows (Node unit tests only). */
 export const allowAllLimiter: RateLimit = { limit: async () => ({ success: true }) };
 
@@ -32,6 +38,8 @@ export function testBindings(overrides: Partial<Record<keyof Bindings, unknown>>
     RL_AUTH: allowAllLimiter,
     RL_READ: allowAllLimiter,
     RL_WRITE: allowAllLimiter,
+    RL_SCAN: allowAllLimiter,
+    JOBS: discardingQueue,
     APP_ENV: "development",
     APP_ORIGIN: "http://localhost:5173",
     APP_DOMAIN: "localhost:5173",

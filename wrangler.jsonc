@@ -2,8 +2,8 @@
 // Top level = local development. `env.staging` = staging (§3.6).
 // Production is added once the domain is chosen (Q-01, §11.1).
 // Queues, cron triggers and further rate-limiting bindings are added in the
-// milestones that first use them (M3 queues and RL_SCAN, M4 RL_MESSAGE, M4/M5
-// crons), so no binding exists without a handler behind it.
+// milestones that first use them (M3: job queue, RL_SCAN and the 15-minute cron;
+// M4: RL_MESSAGE; M4/M5: the daily crons), so no binding exists without a handler.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "shelfdom",
@@ -28,8 +28,24 @@
   "ratelimits": [
     { "name": "RL_AUTH", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "RL_READ", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
-    { "name": "RL_WRITE", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
+    { "name": "RL_WRITE", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_SCAN", "namespace_id": "1005", "simple": { "limit": 3, "period": 60 } }
   ],
+  // §4.8 job queue (consumer: this Worker) and its dead-letter queue.
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "shelfdom-jobs" }],
+    "consumers": [
+      {
+        "queue": "shelfdom-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "shelfdom-jobs-dlq"
+      },
+      { "queue": "shelfdom-jobs-dlq", "max_batch_size": 10, "max_retries": 0 }
+    ]
+  },
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "upload_source_maps": true,
   "vars": {
@@ -75,8 +91,23 @@
       "ratelimits": [
         { "name": "RL_AUTH", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
         { "name": "RL_READ", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
-        { "name": "RL_WRITE", "namespace_id": "2003", "simple": { "limit": 30, "period": 60 } }
+        { "name": "RL_WRITE", "namespace_id": "2003", "simple": { "limit": 30, "period": 60 } },
+        { "name": "RL_SCAN", "namespace_id": "2005", "simple": { "limit": 3, "period": 60 } }
       ],
+      "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "shelfdom-jobs-staging" }],
+        "consumers": [
+          {
+            "queue": "shelfdom-jobs-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 3,
+            "dead_letter_queue": "shelfdom-jobs-staging-dlq"
+          },
+          { "queue": "shelfdom-jobs-staging-dlq", "max_batch_size": 10, "max_retries": 0 }
+        ]
+      },
+      "triggers": { "crons": ["*/15 * * * *"] },
       "vars": {
         "APP_ENV": "staging",
         "APP_ORIGIN": "https://shelfdom-staging.shelfdom.workers.dev",
