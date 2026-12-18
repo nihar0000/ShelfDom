@@ -85,7 +85,7 @@ describe("POST /library", () => {
     const res = await add({ workId });
     expect(res.status).toBe(409);
     expect((await res.json<{ error: { code: string } }>()).error.code).toBe("LIBRARY_LIMIT");
-  });
+  }, 30_000); // seeding 5,000 rows overruns 5 s when suites run in parallel
 
   it("§4.7.7 an edition must belong to the work", async () => {
     const { add } = await setup();
