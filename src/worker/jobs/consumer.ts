@@ -8,6 +8,8 @@ import { createDb } from "../db/client.ts";
 import { type Bindings, loadConfig } from "../env.ts";
 import { createLogger } from "../lib/logger.ts";
 import { SubrequestBudget } from "../lib/upstream.ts";
+import { runWantedMatch } from "../services/marketplace/wanted-matcher.ts";
+import { runPushSend } from "../services/push/subscriptions.ts";
 import { jobMessageSchema } from "./messages.ts";
 import { handleScanResolve } from "./scan-resolve.ts";
 
@@ -47,6 +49,12 @@ export async function handleQueue(
       switch (job.type) {
         case "scan.resolve":
           await handleScanResolve(env, db, config, job, clock(), budget);
+          break;
+        case "wanted.match":
+          await runWantedMatch(db, env.JOBS, job.copyId, clock());
+          break;
+        case "push.send":
+          await runPushSend(db, config, job, clock(), budget);
           break;
       }
       message.ack();

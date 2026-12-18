@@ -14,10 +14,13 @@ import { DAY_MS, dayBucket, toIso } from "../../shared/dates.ts";
 import { areaLabel, isQuebecFsa, lookupFsa, toFsa } from "../../shared/geo/fsa.ts";
 import { newId } from "../../shared/ids.ts";
 import {
+  FORMER_MEMBER,
   HANDLE_PATTERN,
   handleCandidates,
   isReservedHandle,
   type Me,
+  type UserOrFormer,
+  type UserPublic,
 } from "../../shared/schemas/me.ts";
 import type { Db } from "../db/client.ts";
 import {
@@ -42,6 +45,52 @@ function asRadius(value: number): RadiusKm {
   return (RADIUS_OPTIONS_KM as readonly number[]).includes(value) ? (value as RadiusKm) : 25;
 }
 
+type StatRow = typeof userStats.$inferSelect;
+
+/** Map a user row and its stats to the §4.7.1 `UserPublic` shape. */
+export function toUserPublic(user: UserRow, stat: StatRow | undefined): UserPublic {
+  const usePhoto = user.useGooglePhoto && user.googlePhotoUrl !== null;
+  return {
+    id: user.id,
+    handle: user.handle ?? "",
+    displayName: user.displayName ?? "",
+    areaLabel: user.fsa ? areaLabel(user.fsa) : null,
+    memberSince: toIso(user.createdAt),
+    avatar: {
+      kind: usePhoto ? "photo" : "crest",
+      crestSeed: user.crestSeed,
+      photoUrl: usePhoto ? user.googlePhotoUrl : null,
+    },
+    rating: { average: stat?.ratingAvg ?? null, count: stat?.ratingCount ?? 0 },
+    tradesCompleted: stat?.tradesCompleted ?? 0,
+    crestTier: stat?.crestTier ?? null,
+  };
+}
+
+/**
+ * Load `UserPublic` for many IDs in one batch. Deleted members and IDs that no
+ * longer exist map to `FormerMember` (§6.11).
+ */
+export async function loadUsersPublic(
+  db: Db,
+  ids: readonly (string | null)[],
+): Promise<(id: string | null) => UserOrFormer> {
+  const unique = [...new Set(ids.filter((id): id is string => id !== null))];
+  const byId = new Map<string, UserPublic>();
+  if (unique.length > 0) {
+    const rows = await db
+      .select({ user: users, stat: userStats })
+      .from(users)
+      .leftJoin(userStats, eq(userStats.userId, users.id))
+      .where(inArray(users.id, unique));
+    for (const row of rows) {
+      if (row.user.status !== "deleted" && row.user.handle)
+        byId.set(row.user.id, toUserPublic(row.user, row.stat ?? undefined));
+    }
+  }
+  return (id) => (id === null ? FORMER_MEMBER : (byId.get(id) ?? FORMER_MEMBER));
+}
+
 /** Map a user row (plus stats and usage) to the §4.7.1 `Me` shape. */
 export async function toMe(db: Db, config: AppConfig, user: UserRow, now: number): Promise<Me> {
   const dayStart = dayBucket(now) * DAY_MS;
@@ -62,24 +111,10 @@ export async function toMe(db: Db, config: AppConfig, user: UserRow, now: number
       .from(wantedItems)
       .where(and(eq(wantedItems.userId, user.id), eq(wantedItems.status, "active"))),
   ]);
-  const stat = stats[0];
   const handleChangeAt =
     user.handleChangedAt === null ? null : user.handleChangedAt + HANDLE_COOLDOWN_MS;
-  const usePhoto = user.useGooglePhoto && user.googlePhotoUrl !== null;
   return {
-    id: user.id,
-    handle: user.handle ?? "",
-    displayName: user.displayName ?? "",
-    areaLabel: user.fsa ? areaLabel(user.fsa) : null,
-    memberSince: toIso(user.createdAt),
-    avatar: {
-      kind: usePhoto ? "photo" : "crest",
-      crestSeed: user.crestSeed,
-      photoUrl: usePhoto ? user.googlePhotoUrl : null,
-    },
-    rating: { average: stat?.ratingAvg ?? null, count: stat?.ratingCount ?? 0 },
-    tradesCompleted: stat?.tradesCompleted ?? 0,
-    crestTier: stat?.crestTier ?? null,
+    ...toUserPublic(user, stats[0]),
     email: user.email,
     status: user.status === "deleted" ? "suspended" : user.status,
     role: user.role,

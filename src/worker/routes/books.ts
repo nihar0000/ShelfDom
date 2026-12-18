@@ -1,6 +1,6 @@
 /**
- * Catalogue routes (SPEC.md §4.7.6: search, ISBN, book detail; FR-CAT, FR-OWN-02).
- * Listings, Tales and affiliate links arrive in M4 and M5.
+ * Catalogue routes (SPEC.md §4.7.6: search, ISBN, book detail, nearby listings;
+ * FR-CAT, FR-OWN-02, FR-WANT). Tales and affiliate links arrive in M5.
  */
 import { and, count, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
@@ -15,12 +15,14 @@ import {
   workIdSchema,
 } from "../../shared/schemas/books.ts";
 import type { BookDetail } from "../../shared/schemas/library.ts";
+import { workListingsQuerySchema } from "../../shared/schemas/listings.ts";
 import type { Db } from "../db/client.ts";
 import { copies, tales, users, wantedItems } from "../db/schema.ts";
 import type { AppContext, AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 import { UpstreamError } from "../lib/upstream.ts";
 import { validate } from "../lib/validate.ts";
+import { memberOrNull } from "../middleware/require-role.ts";
 import { getWork } from "../services/catalog/open-library.ts";
 import { lookupIsbn, searchBooks } from "../services/catalog/resolver.ts";
 import {
@@ -33,16 +35,15 @@ import {
   type WorkRow,
 } from "../services/catalog/works-repo.ts";
 import { ownedCopiesOfWorks, ownedWorkIds, toCopyDto } from "../services/library.ts";
+import { searchListings, searchOrigin } from "../services/marketplace/listings.ts";
+import { myWantedFor } from "../services/wanted.ts";
 
 const PUBLIC_CACHE = "public, max-age=300";
 const NEARBY_SCAN_LIMIT = 500;
 
 /** The signed-in active member, or null (public routes personalize for members only). */
 function memberOf(c: AppContext) {
-  const auth = c.get("auth");
-  return auth && (auth.user.status === "active" || auth.user.role === "admin") && auth.user.fsa
-    ? auth.user
-    : null;
+  return memberOrNull(c.get("auth"));
 }
 
 /** §7.2: public catalogue responses are cacheable unless personalized. */
@@ -156,7 +157,7 @@ export const bookRoutes = new Hono<AppEnv>()
       const originFsa = member?.fsa ?? visitorFsa;
       const radiusKm = member ? asRadius(member.defaultRadiusKm) : DEFAULT_RADIUS_KM;
 
-      const [editionRows, wanted, tale, nearby, mine] = await Promise.all([
+      const [editionRows, wanted, tale, nearby, mine, myWanted] = await Promise.all([
         editionsOfWork(db, work.id, 10),
         db
           .select({ n: count() })
@@ -168,6 +169,7 @@ export const bookRoutes = new Hono<AppEnv>()
           ? nearbyListings(db, work.id, originFsa, radiusKm, member?.id ?? null)
           : Promise.resolve(null),
         member ? ownedCopiesOfWorks(db, member.id, [work.id]) : Promise.resolve(null),
+        member ? myWantedFor(db, config, member, work) : Promise.resolve(null),
       ]);
 
       const body: BookDetail = {
@@ -176,13 +178,30 @@ export const bookRoutes = new Hono<AppEnv>()
         nearby,
         wantedCount: wanted?.n ?? 0,
         myCopies: mine ? mine.map((row) => toCopyDto(config, row)) : null,
-        // Wanted entries can be created from M4; none can exist before then.
-        myWanted: null,
+        myWanted,
         taleStatus: tale?.status ?? null,
         // Affiliate links are built in M5 (FR-AFF).
         affiliate: null,
       };
       cacheFor(c, member !== null || visitorFsa !== null);
       return c.json(body);
+    },
+  )
+  .get(
+    "/books/:workId/listings",
+    validate("param", z.object({ workId: workIdSchema })),
+    validate("query", workListingsQuerySchema),
+    async (c) => {
+      const query = c.req.valid("query");
+      const member = memberOf(c);
+      const origin = searchOrigin(member, query.fsa, query.radiusKm);
+      return c.json(
+        await searchListings(
+          c.get("db"),
+          c.get("config"),
+          { id: member?.id ?? null, fsa: origin.originFsa },
+          { ...query, ...origin, workId: c.req.valid("param").workId },
+        ),
+      );
     },
   );

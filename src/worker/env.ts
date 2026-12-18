@@ -70,6 +70,8 @@ export interface Bindings {
   GEMINI_API_KEY?: string;
   /** Optional: enables the Google Books fallback catalogue (FR-CAT-01). */
   GOOGLE_BOOKS_API_KEY?: string;
+  /** Optional: Web Push stays off until both VAPID keys are set (FR-NOTIF-02). */
+  VAPID_PRIVATE_KEY_JWK?: string;
 }
 
 const booleanString = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -138,6 +140,7 @@ export const configSchema = z
     LOG_HASH_SALT: optionalString,
     GEMINI_API_KEY: optionalString,
     GOOGLE_BOOKS_API_KEY: optionalString,
+    VAPID_PRIVATE_KEY_JWK: optionalString,
   })
   .superRefine((config, ctx) => {
     if (config.APP_ENV === "development") return;

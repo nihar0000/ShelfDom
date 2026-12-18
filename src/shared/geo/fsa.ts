@@ -106,3 +106,13 @@ export function fsasWithin(originFsa: string, radiusKm: RadiusKm): ReadonlyMap<s
   withinCache.set(key, result);
   return result;
 }
+
+/**
+ * §2.4 distance display: under 1 km → "under 1 km"; 1 to 10 km → "~N km";
+ * over 10 km → "~N km" rounded to the nearest 5.
+ */
+export function formatDistance(km: number): string {
+  if (km < 1) return "under 1 km";
+  if (km <= 10) return `~${Math.round(km)} km`;
+  return `~${Math.round(km / 5) * 5} km`;
+}

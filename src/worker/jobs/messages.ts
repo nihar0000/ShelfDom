@@ -17,5 +17,24 @@ export const scanResolveMessageSchema = z.object({
 });
 export type ScanResolveMessage = z.infer<typeof scanResolveMessageSchema>;
 
-export const jobMessageSchema = z.discriminatedUnion("type", [scanResolveMessageSchema]);
+export const wantedMatchMessageSchema = z.object({
+  type: z.literal("wanted.match"),
+  v: z.literal(1),
+  copyId: z.string().regex(idPattern("cpy")),
+});
+export type WantedMatchMessage = z.infer<typeof wantedMatchMessageSchema>;
+
+export const pushSendMessageSchema = z.object({
+  type: z.literal("push.send"),
+  v: z.literal(1),
+  userId: z.string().regex(idPattern("usr")),
+  notificationId: z.string().regex(idPattern("ntf")),
+});
+export type PushSendMessage = z.infer<typeof pushSendMessageSchema>;
+
+export const jobMessageSchema = z.discriminatedUnion("type", [
+  scanResolveMessageSchema,
+  wantedMatchMessageSchema,
+  pushSendMessageSchema,
+]);
 export type JobMessage = z.infer<typeof jobMessageSchema>;

@@ -24,8 +24,12 @@ import { configRoutes } from "./routes/config.ts";
 import { geoRoutes } from "./routes/geo.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { libraryRoutes } from "./routes/library.ts";
+import { listingRoutes } from "./routes/listings.ts";
 import { meRoutes } from "./routes/me.ts";
+import { notificationRoutes } from "./routes/notifications.ts";
+import { pushRoutes } from "./routes/push.ts";
 import { scanRoutes } from "./routes/scans.ts";
+import { wantedRoutes } from "./routes/wanted.ts";
 
 export function createApp(options: RequestContextOptions = {}) {
   const app = new Hono<AppEnv>();
@@ -56,6 +60,10 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", bookRoutes);
   app.route("/api/v1", libraryRoutes);
   app.route("/api/v1", scanRoutes);
+  app.route("/api/v1", listingRoutes);
+  app.route("/api/v1", wantedRoutes);
+  app.route("/api/v1", notificationRoutes);
+  app.route("/api/v1", pushRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

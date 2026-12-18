@@ -22,6 +22,7 @@ import { normalizeForMatch } from "../../shared/text.ts";
 import type { Db } from "../db/client.ts";
 import { copies, editions, offers, type UserRow, users, works } from "../db/schema.ts";
 import type { AppConfig } from "../env.ts";
+import type { JobMessage } from "../jobs/messages.ts";
 import { AppError } from "../lib/app-error.ts";
 import { decodeCursor, type Page, toPage } from "../lib/pagination.ts";
 import {
@@ -232,6 +233,7 @@ async function activeCopyOf(db: Db, ownerId: string, workId: string): Promise<st
 export async function createCopy(
   db: Db,
   config: CoversConfig,
+  jobs: Queue<JobMessage>,
   user: UserRow,
   input: CreateCopyInput,
   now: number,
@@ -273,6 +275,7 @@ export async function createCopy(
   ]);
   const copy = inserted[0];
   if (!copy) throw new Error("copy insert returned no row");
+  if (visibility !== "private") await jobs.send({ type: "wanted.match", v: 1, copyId: copy.id });
   return { copy: toCopyDto(config, { copy, work, edition }), duplicateOf };
 }
 
@@ -299,9 +302,29 @@ export async function getCopyDetail(
 
 // ------------------------------------------------------------------- update
 
+/**
+ * FR-WANT-05: matching notifies when a copy becomes a listing or its price
+ * drops (including a switch from a price to "open to offers").
+ */
+export function widensMatches(
+  before: Pick<CopyRow, "visibility" | "askingPriceCents" | "availability">,
+  after: Pick<CopyRow, "visibility" | "askingPriceCents" | "availability">,
+): boolean {
+  if (after.availability !== "available" || after.visibility === "private") return false;
+  if (before.visibility === "private") return true;
+  if (before.visibility === "for_sale" && after.visibility === "open_to_offers") return true;
+  return (
+    after.visibility === "for_sale" &&
+    before.askingPriceCents !== null &&
+    after.askingPriceCents !== null &&
+    after.askingPriceCents < before.askingPriceCents
+  );
+}
+
 export async function patchCopy(
   db: Db,
   config: CoversConfig,
+  jobs: Queue<JobMessage>,
   ownerId: string,
   copyId: string,
   input: PatchCopyInput,
@@ -349,6 +372,8 @@ export async function patchCopy(
     .where(eq(copies.id, copy.id))
     .returning();
   if (!updated) throw new AppError("NOT_FOUND");
+  if (widensMatches(copy, updated))
+    await jobs.send({ type: "wanted.match", v: 1, copyId: copy.id });
   return toCopyDto(config, { copy: updated, work: current.work, edition });
 }
 

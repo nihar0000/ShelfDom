@@ -211,6 +211,18 @@ export const userPublicSchema = z.object({
 });
 export type UserPublic = z.infer<typeof userPublicSchema>;
 
+/** A deleted or purged member, shown without identity (§4.7.1, §6.11). */
+export const formerMemberSchema = z.object({
+  id: z.null(),
+  handle: z.null(),
+  displayName: z.literal("Former member"),
+});
+export type FormerMember = z.infer<typeof formerMemberSchema>;
+export const FORMER_MEMBER: FormerMember = { id: null, handle: null, displayName: "Former member" };
+
+export const userOrFormerSchema = z.union([userPublicSchema, formerMemberSchema]);
+export type UserOrFormer = z.infer<typeof userOrFormerSchema>;
+
 /**
  * `Me` (§4.7.1). A pending user has no handle or display name yet, so those are
  * empty strings until onboarding completes.

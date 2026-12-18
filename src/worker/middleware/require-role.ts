@@ -38,3 +38,8 @@ export function authOf(auth: AuthState | null): AuthState {
   if (!auth) throw new AppError("UNAUTHENTICATED");
   return auth;
 }
+
+/** On public routes: the signed-in active member with a location, or null (visitor view). */
+export function memberOrNull(auth: AuthState | null) {
+  return auth && auth.user.status === "active" && auth.user.fsa ? auth.user : null;
+}
