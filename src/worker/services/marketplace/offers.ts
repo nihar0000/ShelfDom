@@ -35,12 +35,12 @@ import type { Trade } from "../../../shared/schemas/trades.ts";
 import { runBatch } from "../../db/batch.ts";
 import type { Db } from "../../db/client.ts";
 import { copies, offers, trades, type UserRow, users, works } from "../../db/schema.ts";
-import { inList } from "../../db/sql.ts";
+import { inList, isUniqueViolation } from "../../db/sql.ts";
 import type { AppConfig } from "../../env.ts";
 import type { JobMessage } from "../../jobs/messages.ts";
 import { AppError } from "../../lib/app-error.ts";
 import { decodeCursor, type Page, toPage } from "../../lib/pagination.ts";
-import { isBlockedEitherWay } from "../blocks.ts";
+import { assertNotBlocked, isBlockedEitherWay } from "../blocks.ts";
 import { toWorkDto } from "../catalog/works-repo.ts";
 import {
   ensureConversation,
@@ -389,7 +389,7 @@ export async function createOffer(
     ]);
   } catch (error) {
     // uq_offers_pending_per_buyer: a concurrent request opened the negotiation first.
-    if (String(error).includes("UNIQUE")) throw new AppError("OFFER_ALREADY_OPEN");
+    if (isUniqueViolation(error)) throw new AppError("OFFER_ALREADY_OPEN");
     throw error;
   }
   await queueJobs(jobs, notice.pushes);
@@ -433,6 +433,7 @@ export async function acceptOffer(
   now: number,
 ): Promise<{ offer: Offer; trade: Trade }> {
   const offer = await pendingForRecipient(db, user, offerId, now);
+  if (offer.proposerId) await assertNotBlocked(db, user.id, offer.proposerId);
   const copyIds = [offer.copyId, ...(offer.swapCopyId ? [offer.swapCopyId] : [])];
   const { workId } = await workTitle(db, offer.copyId);
   // Offers that this acceptance closes, read up front for their notifications.
@@ -619,6 +620,7 @@ export async function counterOffer(
 ): Promise<Offer> {
   const offer = await pendingForRecipient(db, user, offerId, now);
   if (offer.kind === "swap") throw new AppError("SWAP_NOT_COUNTERABLE");
+  if (offer.proposerId) await assertNotBlocked(db, user.id, offer.proposerId);
   if (offer.round >= OFFER_MAX_COUNTERS + 1) throw new AppError("OFFER_COUNTER_LIMIT");
   if (input.amountCents === offer.amountCents) throw new AppError("AMOUNT_UNCHANGED");
   const recipientId = offer.proposerId;

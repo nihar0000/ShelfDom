@@ -30,8 +30,11 @@ import { meRoutes } from "./routes/me.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import { offerRoutes } from "./routes/offers.ts";
 import { pushRoutes } from "./routes/push.ts";
+import { reviewRoutes } from "./routes/reviews.ts";
+import { safetyRoutes } from "./routes/safety.ts";
 import { scanRoutes } from "./routes/scans.ts";
 import { tradeRoutes } from "./routes/trades.ts";
+import { userRoutes } from "./routes/users.ts";
 import { wantedRoutes } from "./routes/wanted.ts";
 
 export function createApp(options: RequestContextOptions = {}) {
@@ -70,6 +73,9 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", offerRoutes);
   app.route("/api/v1", tradeRoutes);
   app.route("/api/v1", conversationRoutes);
+  app.route("/api/v1", reviewRoutes);
+  app.route("/api/v1", safetyRoutes);
+  app.route("/api/v1", userRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

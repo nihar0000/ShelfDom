@@ -33,6 +33,7 @@ import {
   waitlistEntries,
   wantedItems,
 } from "../db/schema.ts";
+import { isUniqueViolation } from "../db/sql.ts";
 import type { AppConfig } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 
@@ -217,11 +218,6 @@ async function assertHandleFree(
       suggestions: await suggestHandles(db, handle, userId, now),
     });
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  const message = error instanceof Error ? `${error.message} ${String(error.cause ?? "")}` : "";
-  return message.includes("UNIQUE constraint failed");
 }
 
 // Postal codes

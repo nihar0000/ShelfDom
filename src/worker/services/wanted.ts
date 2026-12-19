@@ -16,6 +16,7 @@ import type {
 } from "../../shared/schemas/wanted.ts";
 import type { Db } from "../db/client.ts";
 import { type UserRow, wantedItems, works } from "../db/schema.ts";
+import { isUniqueViolation } from "../db/sql.ts";
 import type { AppConfig } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 import { decodeCursor, encodeCursor, type Page, toPage } from "../lib/pagination.ts";
@@ -158,7 +159,7 @@ export async function createWanted(
       .returning();
   } catch (error) {
     // uq_wanted_active: a concurrent request created the same entry first.
-    if (String(error).includes("UNIQUE")) throw new AppError("WANTED_DUPLICATE");
+    if (isUniqueViolation(error)) throw new AppError("WANTED_DUPLICATE");
     throw error;
   }
   if (!entry) throw new Error("wanted insert returned no row");

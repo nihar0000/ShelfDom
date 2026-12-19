@@ -296,6 +296,20 @@ export async function listingRowsForWorks(
  * `GET /listings/:copyId` (FR-LIST-04/05/06). A copy that was listed but no
  * longer is returns `410 LISTING_GONE`; hidden or unknown copies `404`.
  */
+/** A seller's listings, newest first (listing detail, public profile). */
+export function sellerListingRows(db: Db, ownerId: string, limit: number, exceptCopyId?: string) {
+  return selectListingRows(db)
+    .where(
+      and(
+        eq(copies.ownerId, ownerId),
+        exceptCopyId ? ne(copies.id, exceptCopyId) : undefined,
+        IS_LISTING,
+      ),
+    )
+    .orderBy(desc(copies.listedAt))
+    .limit(limit);
+}
+
 export async function getListing(
   db: Db,
   config: CoversConfig,
@@ -315,10 +329,7 @@ export async function getListing(
     throw new AppError("LISTING_GONE");
   }
 
-  const others = await selectListingRows(db)
-    .where(and(eq(copies.ownerId, row.copy.ownerId), ne(copies.id, row.copy.id), IS_LISTING))
-    .orderBy(desc(copies.listedAt))
-    .limit(6);
+  const others = await sellerListingRows(db, row.copy.ownerId, 6, row.copy.id);
   // FR-LIST-05: one unique view per signed-in non-owner per copy per UTC day.
   if (viewer.id && viewer.id !== row.copy.ownerId) {
     await db

@@ -23,6 +23,7 @@ import type {
 } from "../../shared/schemas/messages.ts";
 import type { Db } from "../db/client.ts";
 import { conversations, copies, messages, type UserRow, users, works } from "../db/schema.ts";
+import { isUniqueViolation } from "../db/sql.ts";
 import type { AppConfig } from "../env.ts";
 import type { JobMessage } from "../jobs/messages.ts";
 import { AppError } from "../lib/app-error.ts";
@@ -444,7 +445,7 @@ async function insertTextMessage(
     ]);
   } catch (error) {
     // A concurrent retry with the same clientId won the race: return its message.
-    if (!String(error).includes("UNIQUE")) throw error;
+    if (!isUniqueViolation(error)) throw error;
     return insertTextMessage(db, jobs, sender, state, input, now);
   }
   await notify(

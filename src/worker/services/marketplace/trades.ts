@@ -28,7 +28,7 @@ import type {
 import { runBatch } from "../../db/batch.ts";
 import type { Db } from "../../db/client.ts";
 import { copies, reviews, trades, type UserRow } from "../../db/schema.ts";
-import { inList } from "../../db/sql.ts";
+import { inList, isUniqueViolation } from "../../db/sql.ts";
 import type { AppConfig } from "../../env.ts";
 import type { JobMessage } from "../../jobs/messages.ts";
 import { AppError } from "../../lib/app-error.ts";
@@ -542,7 +542,7 @@ export async function createReview(
       ...notice.statements,
     ]);
   } catch (error) {
-    if (String(error).includes("UNIQUE")) throw new AppError("REVIEW_EXISTS");
+    if (isUniqueViolation(error)) throw new AppError("REVIEW_EXISTS");
     throw error;
   }
   await queueJobs(jobs, notice.pushes);
@@ -616,6 +616,46 @@ export async function deleteReview(
       : db.update(reviews).set({ removedAt: now, updatedAt: now }).where(eq(reviews.id, row.id)),
     ratingStatement(db, row.revieweeId, now),
   ]);
+}
+
+const reviewCursor = z.object({ t: z.number().int(), id: z.string() });
+
+/** Visible reviews a member received, newest first (public profile). */
+export async function listReviewsReceived(
+  db: Db,
+  revieweeId: string,
+  query: { limit: number; cursor?: string | undefined },
+  viewerId: string | null,
+  now: number,
+): Promise<Page<Review>> {
+  const filters: (SQL | undefined)[] = [
+    eq(reviews.revieweeId, revieweeId),
+    isNull(reviews.removedAt),
+  ];
+  if (query.cursor) {
+    const c = decodeCursor(reviewCursor, query.cursor);
+    filters.push(sql`(${reviews.createdAt}, ${reviews.id}) < (${c.t}, ${c.id})`);
+  }
+  const rows = await db
+    .select()
+    .from(reviews)
+    .where(and(...filters))
+    .orderBy(desc(reviews.createdAt), desc(reviews.id))
+    .limit(query.limit + 1);
+  const page = toPage(
+    rows,
+    query.limit,
+    (row) => row,
+    (row) => ({ t: row.createdAt, id: row.id }),
+  );
+  const people = await loadUsersPublic(
+    db,
+    page.items.map((row) => row.reviewerId),
+  );
+  return {
+    items: page.items.map((row) => toReviewDto(row, people(row.reviewerId), viewerId, now)),
+    nextCursor: page.nextCursor,
+  };
 }
 
 // ------------------------------------------------------------------- daily

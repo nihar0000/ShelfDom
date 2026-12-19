@@ -1,12 +1,10 @@
-/** Trades and reviews (SPEC.md §4.7.12, FR-TRD-01 to 06). */
+/** Trades and leaving a review (SPEC.md §4.7.12, FR-TRD-01 to 06). */
 import { Hono } from "hono";
 import { z } from "zod";
 import {
   cancelTradeSchema,
   confirmTradeSchema,
   createReviewSchema,
-  patchReviewSchema,
-  reviewIdSchema,
   tradeIdSchema,
   tradeListQuerySchema,
 } from "../../shared/schemas/trades.ts";
@@ -18,19 +16,15 @@ import {
   cancelTrade,
   confirmTrade,
   createReview,
-  deleteReview,
   getTrade,
   listTrades,
-  patchReview,
 } from "../services/marketplace/trades.ts";
 
 const tradeParamSchema = z.object({ tradeId: tradeIdSchema });
-const reviewParamSchema = z.object({ reviewId: reviewIdSchema });
 
 export const tradeRoutes = new Hono<AppEnv>()
   .use("/trades", requireRole("member"))
   .use("/trades/*", requireRole("member"))
-  .use("/reviews/*", requireRole("member"))
   .get("/trades", validate("query", tradeListQuerySchema), async (c) =>
     c.json(
       await listTrades(
@@ -104,28 +98,4 @@ export const tradeRoutes = new Hono<AppEnv>()
         ),
         201,
       ),
-  )
-  .patch(
-    "/reviews/:reviewId",
-    validate("param", reviewParamSchema),
-    validate("json", patchReviewSchema),
-    async (c) =>
-      c.json(
-        await patchReview(
-          c.get("db"),
-          authOf(c.get("auth")).user,
-          c.req.valid("param").reviewId,
-          c.req.valid("json"),
-          c.get("clock")(),
-        ),
-      ),
-  )
-  .delete("/reviews/:reviewId", validate("param", reviewParamSchema), async (c) => {
-    await deleteReview(
-      c.get("db"),
-      authOf(c.get("auth")).user,
-      c.req.valid("param").reviewId,
-      c.get("clock")(),
-    );
-    return c.body(null, 204);
-  });
+  );
