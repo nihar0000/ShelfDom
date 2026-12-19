@@ -41,8 +41,9 @@ export function useIsbnLookup(isbn13: string | null) {
   });
 }
 
-export function useBook(workId: string) {
+export function useBook(workId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: bookKeys.detail(workId),
     queryFn: ({ signal }) => api(`/books/${workId}`, { schema: bookDetailSchema, signal }),
   });

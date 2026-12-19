@@ -24,6 +24,8 @@ export type GeminiReply =
   | { kind: "books"; quality?: "good" | "blurry" | "too_dark" | "no_books"; books: FakeBook[] }
   | { kind: "status"; status: number }
   | { kind: "invalid-json" }
+  /** Any JSON answer, for example a Tale (§13.3). */
+  | { kind: "json"; value: unknown }
   | { kind: "blocked" }
   | { kind: "timeout" };
 
@@ -49,6 +51,10 @@ export interface CatalogFakes {
   olStatus: number;
   /** User-Agent of every Open Library request (FR-CAT-09). */
   olUserAgents: (string | null)[];
+  /** Wikipedia title search results per query (default: none). */
+  wikiSearch: (q: string) => { key: string; title: string }[];
+  /** Wikipedia summaries by page key. */
+  wikiSummaries: Record<string, { type?: string; title: string; extract: string } | undefined>;
   restore(): void;
 }
 
@@ -62,6 +68,8 @@ export function catalogFakes(): CatalogFakes {
     olWorks: {},
     olStatus: 200,
     olUserAgents: [],
+    wikiSearch: () => [],
+    wikiSummaries: {},
     restore: () => spy.mockRestore(),
   };
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -78,10 +86,26 @@ export function catalogFakes(): CatalogFakes {
       const text =
         reply.kind === "invalid-json"
           ? "{ not json"
-          : JSON.stringify({ quality: reply.quality ?? "good", books: reply.books });
+          : reply.kind === "json"
+            ? JSON.stringify(reply.value)
+            : JSON.stringify({ quality: reply.quality ?? "good", books: reply.books });
       return Response.json({
         candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
       });
+    }
+    if (url.host === "en.wikipedia.org") {
+      if (url.pathname === "/w/rest.php/v1/search/title")
+        return Response.json({ pages: state.wikiSearch(url.searchParams.get("q") ?? "") });
+      const key = decodeURIComponent(url.pathname.replace("/api/rest_v1/page/summary/", ""));
+      const summary = state.wikiSummaries[key];
+      return summary
+        ? Response.json({
+            type: summary.type ?? "standard",
+            title: summary.title,
+            extract: summary.extract,
+            content_urls: { desktop: { page: `https://en.wikipedia.org/wiki/${key}` } },
+          })
+        : new Response("not found", { status: 404 });
     }
     if (url.host === "openlibrary.org") {
       state.olUserAgents.push(new Headers(init?.headers).get("User-Agent"));

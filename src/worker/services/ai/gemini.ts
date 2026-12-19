@@ -61,6 +61,8 @@ export interface GenerateJsonInput<T extends z.ZodType> {
   responseSchema: object;
   output: T;
   timeoutMs?: number;
+  /** Appended to the prompt for the retry after an answer fails validation (§13.3 Tales). */
+  retryHint?: string;
 }
 
 /**
@@ -74,24 +76,29 @@ export async function generateJson<T extends z.ZodType>(
   const apiKey = input.config.GEMINI_API_KEY;
   if (!apiKey) throw new AppError("SERVICE_UNAVAILABLE");
   const url = `${input.config.GEMINI_BASE_URL}/v1beta/models/${input.config.GEMINI_MODEL}:generateContent`;
-  const parts: object[] = [{ text: input.prompt }];
-  if (input.image) {
-    parts.push({
-      inline_data: {
-        mime_type: input.image.mimeType,
-        data: Buffer.from(input.image.bytes).toString("base64"),
+  const requestBody = (hinted: boolean) => {
+    const prompt =
+      hinted && input.retryHint ? `${input.prompt}\n\n${input.retryHint}` : input.prompt;
+    const parts: object[] = [{ text: prompt }];
+    if (input.image) {
+      parts.push({
+        inline_data: {
+          mime_type: input.image.mimeType,
+          data: Buffer.from(input.image.bytes).toString("base64"),
+        },
+      });
+    }
+    return JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: input.responseSchema,
+        maxOutputTokens: 4096,
       },
     });
-  }
-  const body = JSON.stringify({
-    contents: [{ parts }],
-    generationConfig: {
-      temperature: 0.1,
-      responseMimeType: "application/json",
-      responseSchema: input.responseSchema,
-      maxOutputTokens: 4096,
-    },
-  });
+  };
+  let invalidAnswer = false;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     if (!(await reserveAiRequest(input.db, input.config, input.clock(), input.purpose))) {
@@ -103,7 +110,7 @@ export async function generateJson<T extends z.ZodType>(
       res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body,
+        body: requestBody(invalidAnswer),
         signal: AbortSignal.timeout(input.timeoutMs ?? GEMINI_TIMEOUT_MS),
       });
     } catch {
@@ -126,10 +133,12 @@ export async function generateJson<T extends z.ZodType>(
     try {
       json = JSON.parse(text);
     } catch {
+      invalidAnswer = true;
       continue; // invalid JSON: retry once
     }
     const output = input.output.safeParse(json);
     if (output.success) return { kind: "ok", data: output.data, attempts: attempt };
+    invalidAnswer = true;
   }
   throw new GeminiFailedError(MAX_ATTEMPTS);
 }

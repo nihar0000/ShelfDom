@@ -6,6 +6,7 @@ import {
   copies as copiesTable,
   type UserRow,
 } from "../../src/worker/db/schema.ts";
+import type { Bindings } from "../../src/worker/env.ts";
 import { capturingQueue } from "./catalog-fakes.ts";
 import { type CallOptions, db, seedUser, sessionFor, T0, testApp, testClock } from "./helpers.ts";
 
@@ -62,10 +63,10 @@ export interface Actor {
 }
 
 /** An app with a capturing queue, plus a helper to act as any seeded member. */
-export function marketplaceApp() {
+export function marketplaceApp(envOverrides: Partial<Bindings> = {}) {
   const clock = testClock();
   const { sent, queue } = capturingQueue();
-  const call = testApp(clock, { JOBS: queue });
+  const call = testApp(clock, { ...envOverrides, JOBS: queue });
   async function actor(overrides: Partial<UserRow> = {}): Promise<Actor> {
     const user = await seedUser("member", { ...ESTABLISHED, ...overrides });
     const cookie = await sessionFor(user);

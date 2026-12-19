@@ -13,6 +13,7 @@ import { runWantedMatch } from "../services/marketplace/wanted-matcher.ts";
 import { runPushSend } from "../services/push/subscriptions.ts";
 import { jobMessageSchema } from "./messages.ts";
 import { handleScanResolve } from "./scan-resolve.ts";
+import { handleTaleGenerate } from "./tale-generate.ts";
 
 /** Workers Free allows 50 subrequests per invocation; keep a margin for re-queueing. */
 export const QUEUE_SUBREQUEST_BUDGET = 45;
@@ -56,6 +57,9 @@ export async function handleQueue(
           break;
         case "push.send":
           await runPushSend(db, config, job, clock(), budget);
+          break;
+        case "tale.generate":
+          await handleTaleGenerate(db, config, job.workId, clock, logger, budget);
           break;
         case "crest.recompute":
           await recomputeCrests(db, env.JOBS, job.userIds, clock());

@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { AffiliateLinksFor } from "../components/domain/affiliate-links.tsx";
 import { BookCover } from "../components/domain/book-cover.tsx";
 import { ListingCard } from "../components/domain/listing-card.tsx";
 import { WantedForm } from "../components/domain/wanted-form.tsx";
@@ -143,7 +144,10 @@ export function WantedDetailPage() {
           ) : matches.isError ? (
             <QueryError error={matches.error} onRetry={() => void matches.refetch()} />
           ) : found.length === 0 ? (
-            <p>{t("wanted.noMatches")}</p>
+            <>
+              <p>{t("wanted.noMatches")}</p>
+              <AffiliateLinksFor workId={item.work.id} />
+            </>
           ) : (
             <>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

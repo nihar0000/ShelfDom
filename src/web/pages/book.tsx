@@ -1,8 +1,8 @@
 /**
  * `/b/:workId/:slug?` (SPEC.md §2.1, §4.7.6, §5.6 book page): cover, details,
  * editions, copies nearby with their listings (FR-LIST-01), wanted count, the
- * wanted-list button (FR-WANT-01) and the member's own copies. Tales join this
- * page in M5; server-side head tags arrive in M6 (§7.5).
+ * wanted-list button (FR-WANT-01), the member's own copies, the Tale
+ * (FR-TALE) and "Buy new" links (FR-AFF-01); server-side head tags arrive in M6 (§7.5).
  */
 import { MapPin, ScrollText } from "lucide-react";
 import { useState } from "react";
@@ -10,9 +10,11 @@ import { Link, useParams } from "react-router";
 import type { Work } from "../../shared/schemas/books.ts";
 import type { Me } from "../../shared/schemas/me.ts";
 import { AddToShelfButton } from "../components/domain/add-to-shelf-button.tsx";
+import { AffiliateLinks } from "../components/domain/affiliate-links.tsx";
 import { BookCover } from "../components/domain/book-cover.tsx";
 import { ListingCard } from "../components/domain/listing-card.tsx";
 import { requestPushPrompt } from "../components/domain/push-prompt.tsx";
+import { TalePanel } from "../components/domain/tale-panel.tsx";
 import { WantedForm } from "../components/domain/wanted-form.tsx";
 import { PageHeader } from "../components/layout/page-header.tsx";
 import { Button, buttonClasses } from "../components/ui/button.tsx";
@@ -115,7 +117,8 @@ export function BookPage() {
     );
   }
 
-  const { work, editions, nearby, wantedCount, myCopies, myWanted } = book.data;
+  const { work, editions, nearby, wantedCount, myCopies, myWanted, taleStatus, affiliate } =
+    book.data;
   return (
     <>
       <div className="flex flex-col gap-6 md:flex-row">
@@ -202,7 +205,10 @@ export function BookPage() {
               {t("book.wantedCount", { count: wantedCount })}
             </p>
           ) : null}
+          {affiliate && affiliate.length > 0 ? <AffiliateLinks links={affiliate} /> : null}
         </Card>
+
+        <TalePanel workId={work.id} status={taleStatus} canRequest={member !== null} />
 
         {myCopies && myCopies.length > 0 ? (
           <Card as="section" className="flex flex-col gap-2 p-4" aria-labelledby="mine-heading">

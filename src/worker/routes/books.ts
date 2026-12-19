@@ -1,6 +1,6 @@
 /**
  * Catalogue routes (SPEC.md §4.7.6: search, ISBN, book detail, nearby listings;
- * FR-CAT, FR-OWN-02, FR-WANT). Tales and affiliate links arrive in M5.
+ * FR-CAT, FR-OWN-02, FR-WANT), Tales (FR-TALE) and affiliate links (FR-AFF-01).
  */
 import { and, count, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
@@ -22,7 +22,8 @@ import type { AppContext, AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 import { UpstreamError } from "../lib/upstream.ts";
 import { validate } from "../lib/validate.ts";
-import { memberOrNull } from "../middleware/require-role.ts";
+import { memberOrNull, requireRole } from "../middleware/require-role.ts";
+import { affiliateLinks } from "../services/affiliate.ts";
 import { getWork } from "../services/catalog/open-library.ts";
 import { lookupIsbn, searchBooks } from "../services/catalog/resolver.ts";
 import {
@@ -36,6 +37,7 @@ import {
 } from "../services/catalog/works-repo.ts";
 import { ownedCopiesOfWorks, ownedWorkIds, toCopyDto } from "../services/library.ts";
 import { searchListings, searchOrigin } from "../services/marketplace/listings.ts";
+import { getTale, requestTale } from "../services/tales.ts";
 import { myWantedFor } from "../services/wanted.ts";
 
 const PUBLIC_CACHE = "public, max-age=300";
@@ -111,7 +113,27 @@ async function nearbyListings(
   };
 }
 
+const workParamSchema = z.object({ workId: workIdSchema });
+
 export const bookRoutes = new Hono<AppEnv>()
+  .get("/books/:workId/tale", validate("param", workParamSchema), async (c) =>
+    c.json(await getTale(c.get("db"), c.req.valid("param").workId)),
+  )
+  .post(
+    "/books/:workId/tale",
+    requireRole("member"),
+    validate("param", workParamSchema),
+    async (c) => {
+      const { status, tale } = await requestTale(
+        c.get("db"),
+        c.get("config"),
+        c.env.JOBS,
+        c.req.valid("param").workId,
+        c.get("clock")(),
+      );
+      return c.json(tale, status);
+    },
+  )
   .get("/books/search", validate("query", bookSearchQuerySchema), async (c) => {
     const { q, limit } = c.req.valid("query");
     if (q.length < BOOK_QUERY_MIN) throw new AppError("QUERY_TOO_SHORT");
@@ -180,8 +202,8 @@ export const bookRoutes = new Hono<AppEnv>()
         myCopies: mine ? mine.map((row) => toCopyDto(config, row)) : null,
         myWanted,
         taleStatus: tale?.status ?? null,
-        // Affiliate links are built in M5 (FR-AFF).
-        affiliate: null,
+        // FR-AFF-01: only when there's no listing within the viewer's radius.
+        affiliate: nearby && nearby.listingCount > 0 ? null : affiliateLinks(config, work.id),
       };
       cacheFor(c, member !== null || visitorFsa !== null);
       return c.json(body);

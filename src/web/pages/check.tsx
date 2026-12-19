@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { Work } from "../../shared/schemas/books.ts";
 import { AddToShelfButton } from "../components/domain/add-to-shelf-button.tsx";
+import { AffiliateLinksFor } from "../components/domain/affiliate-links.tsx";
 import { BarcodeScanner } from "../components/domain/barcode-scanner.tsx";
 import { BookCover } from "../components/domain/book-cover.tsx";
 import { PageHeader } from "../components/layout/page-header.tsx";
@@ -84,6 +85,8 @@ function OwnershipCard({
                 {...(editionId ? { editionId } : {})}
               />
             </div>
+            {/* FR-AFF-01: "Buy new" when no copy is listed nearby. */}
+            <AffiliateLinksFor workId={work.id} />
           </>
         )}
       </div>
