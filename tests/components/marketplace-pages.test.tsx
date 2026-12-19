@@ -421,7 +421,7 @@ describe("§2.1 /u/:handle", () => {
       call.path === `/users/${SELLER.handle}`
         ? {
             body: {
-              user: SELLER,
+              user: { ...SELLER, crestTier: "knight" },
               bio: null,
               listings: [LISTING],
               shelfPreview: [WORK],
@@ -438,6 +438,8 @@ describe("§2.1 /u/:handle", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Bram" }, WAIT),
     ).toBeInTheDocument();
+    // FR-CREST-09: the tier shows on a visible profile.
+    expect(screen.getByText("Knight of the Crest")).toBeInTheDocument();
     expect(await axe(screen.getByRole("main"))).toHaveNoViolations();
     await user.click(screen.getByRole("button", { name: "Block" }));
     const dialog = await screen.findByRole("dialog", {}, WAIT);

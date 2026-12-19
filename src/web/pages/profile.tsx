@@ -108,6 +108,11 @@ export function ProfilePage() {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 tabIndex={-1}>{user.displayName}</h1>
           <p className="text-ink-muted">@{user.handle}</p>
+          {user.crestTier ? (
+            <p className="font-display" style={{ color: `var(--color-tier-${user.crestTier})` }}>
+              {t("profile.tier", { tier: t(`crest.tiers.${user.crestTier}`) })}
+            </p>
+          ) : null}
           <RatingStars average={user.rating.average} count={user.rating.count} />
           <p className="text-sm">
             {t("profile.memberSince", {

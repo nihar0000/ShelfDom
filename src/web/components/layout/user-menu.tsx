@@ -1,4 +1,4 @@
-import { Bookmark, BookUp, Handshake, LogOut, ScrollText, Settings } from "lucide-react";
+import { Bookmark, BookUp, Handshake, LogOut, ScrollText, Settings, Shield } from "lucide-react";
 import { Link } from "react-router";
 import type { Me } from "../../../shared/schemas/me.ts";
 import { useSignOut } from "../../hooks/use-session.ts";
@@ -15,6 +15,7 @@ const MARKET_LINKS = [
   { to: "/offers", key: "nav.offers", icon: Handshake },
   { to: "/wanted", key: "nav.wanted", icon: ScrollText },
   { to: "/loans", key: "nav.loans", icon: BookUp },
+  { to: "/crest", key: "nav.crest", icon: Shield },
   { to: "/saved", key: "nav.saved", icon: Bookmark },
 ] as const;
 
