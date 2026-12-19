@@ -90,6 +90,7 @@ describe("TalePanel", () => {
     // FR-TALE-06: no Listen button when the browser has no speech synthesis.
     expect(screen.queryByRole("button", { name: "Listen" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hear its tale" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull();
     expect(await axe(screen.getByRole("main"))).toHaveNoViolations();
   });
 
@@ -173,6 +174,33 @@ describe("TalePanel", () => {
     await user.click(await screen.findByRole("button", { name: "Hear its tale" }, WAIT));
     expect(await screen.findByText("The scribe is writing…", {}, WAIT)).toBeInTheDocument();
     expect(api.find("POST", `/books/${WORK.id}/tale`)).toHaveLength(1);
+  });
+
+  it("SPEC-1.0.8 FR-TALE-03 a member reports a problem with a Tale", async () => {
+    const api = stubApi(makeMe(), (call) =>
+      call.method === "POST" && call.path === `/books/${WORK.id}/tale/report`
+        ? { status: 202 }
+        : call.path.startsWith(`/books/${WORK.id}/tale`)
+          ? { body: TALE }
+          : call.path.startsWith(`/books/${WORK.id}`)
+            ? book({ taleStatus: "ready" })
+            : undefined,
+    );
+    const user = userEvent.setup();
+    renderRoute(`/b/${WORK.id}/dune`);
+    await user.click(await screen.findByRole("button", { name: "Report a problem" }, WAIT));
+    const dialog = await screen.findByRole("dialog", {}, WAIT);
+    // Tale reasons only.
+    expect(within(dialog).queryByRole("radio", { name: "Spam" })).toBeNull();
+    await user.click(within(dialog).getByRole("radio", { name: "Gives away the plot" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send report" }));
+    await waitFor(
+      () => expect(api.find("POST", `/books/${WORK.id}/tale/report`)).toHaveLength(1),
+      WAIT,
+    );
+    expect(api.find("POST", `/books/${WORK.id}/tale/report`)[0]?.body).toEqual({
+      reason: "spoiler",
+    });
   });
 
   it("FR-TALE-08 an exhausted AI budget shows the quill message", async () => {

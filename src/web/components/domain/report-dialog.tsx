@@ -1,8 +1,9 @@
-/** Report a user, listing, message or review (SPEC.md §5.5, FR-SAFE-01, FR-SAFE-02). */
+/** Report a user, listing, message, review or Tale (SPEC.md §5.5, FR-SAFE-01, FR-SAFE-02, 1.0.8). */
 import { useState } from "react";
-import { REPORT_REASON, type ReportReason, type ReportTargetType } from "../../../shared/enums.ts";
+import { REPORT_REASON, type ReportTargetType, TALE_REPORT_REASON } from "../../../shared/enums.ts";
 import { VALIDATION_MESSAGES } from "../../../shared/schemas/common.ts";
 import { useReport } from "../../hooks/use-safety.ts";
+import { useReportTale } from "../../hooks/use-tale.ts";
 import { t } from "../../i18n/t.ts";
 import { isApiError } from "../../lib/api.ts";
 import { Button } from "../ui/button.tsx";
@@ -12,18 +13,18 @@ import { RadioGroup } from "../ui/radio-group.tsx";
 import { Textarea } from "../ui/textarea.tsx";
 import { useToast } from "../ui/toast.tsx";
 
-export function ReportDialog({
-  targetType,
-  targetId,
-  onClose,
-}: {
-  targetType: ReportTargetType;
-  targetId: string;
-  onClose: () => void;
-}) {
+type ReportDialogProps = { onClose: () => void } & (
+  | { targetType: ReportTargetType; targetId: string; taleWorkId?: never }
+  | { taleWorkId: string; targetType?: never; targetId?: never }
+);
+
+export function ReportDialog({ targetType, targetId, taleWorkId, onClose }: ReportDialogProps) {
   const { toast } = useToast();
-  const report = useReport();
-  const [reason, setReason] = useState<ReportReason | null>(null);
+  const memberReport = useReport();
+  const taleReport = useReportTale(taleWorkId ?? "");
+  const report = taleWorkId ? taleReport : memberReport;
+  const reasons: readonly string[] = taleWorkId ? TALE_REPORT_REASON : REPORT_REASON;
+  const [reason, setReason] = useState<string | null>(null);
   const [details, setDetails] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -32,21 +33,29 @@ export function ReportDialog({
       setError(VALIDATION_MESSAGES.reportReason);
       return;
     }
-    report.mutate(
-      { targetType, targetId, reason, ...(details.trim() ? { details: details.trim() } : {}) },
-      {
-        onSuccess: () => {
-          toast({ title: t("report.sent"), tone: "success" });
-          onClose();
-        },
-        onError: (err) => {
-          if (isApiError(err, "REPORT_DUPLICATE")) {
-            toast({ title: t("report.duplicate"), tone: "info" });
-            onClose();
-          } else setError(isApiError(err) ? err.message : t("errorBoundary.body"));
-        },
+    const extra = details.trim() ? { details: details.trim() } : {};
+    const callbacks = {
+      onSuccess: () => {
+        toast({ title: t("report.sent"), tone: "success" });
+        onClose();
       },
-    );
+      onError: (err: Error) => {
+        if (isApiError(err, "REPORT_DUPLICATE")) {
+          toast({ title: t("report.duplicate"), tone: "info" });
+          onClose();
+        } else setError(isApiError(err) ? err.message : t("errorBoundary.body"));
+      },
+    };
+    if (taleWorkId)
+      taleReport.mutate(
+        { reason: reason as (typeof TALE_REPORT_REASON)[number], ...extra },
+        callbacks,
+      );
+    else if (targetType && targetId)
+      memberReport.mutate(
+        { targetType, targetId, reason: reason as (typeof REPORT_REASON)[number], ...extra },
+        callbacks,
+      );
   };
 
   return (
@@ -64,10 +73,15 @@ export function ReportDialog({
             legend={t("report.reason")}
             value={reason ?? ""}
             onValueChange={(value) => {
-              setReason(value as ReportReason);
+              setReason(value);
               setError(null);
             }}
-            options={REPORT_REASON.map((value) => ({ value, label: t(`report.reason_${value}`) }))}
+            options={reasons.map((value) => ({
+              value,
+              label: t(
+                `report.reason_${value as (typeof REPORT_REASON)[number] | (typeof TALE_REPORT_REASON)[number]}`,
+              ),
+            }))}
           />
           <Field label={t("report.details")}>
             {(control) => (

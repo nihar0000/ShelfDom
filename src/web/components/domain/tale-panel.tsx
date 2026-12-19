@@ -14,6 +14,7 @@ import { pauseSpeech, resumeSpeech, speak, speechSupported, stopSpeech } from ".
 import { Button } from "../ui/button.tsx";
 import { Card } from "../ui/card.tsx";
 import { Spinner } from "../ui/spinner.tsx";
+import { ReportDialog } from "./report-dialog.tsx";
 
 const MARKER = /\s*\[(\d)\]\.?$/;
 
@@ -88,7 +89,8 @@ function ListenControls({ tale }: { tale: Tale }) {
   );
 }
 
-function ReadyTale({ tale }: { tale: Tale }) {
+function ReadyTale({ tale, canReport }: { tale: Tale; canReport: boolean }) {
+  const [reporting, setReporting] = useState(false);
   return (
     <div className="flex flex-col gap-4 font-reading text-lg">
       <ListenControls tale={tale} />
@@ -131,6 +133,16 @@ function ReadyTale({ tale }: { tale: Tale }) {
           })}
         </ol>
         <p className="text-ink-muted text-sm">{t("tale.aiLabel")}</p>
+        {canReport ? (
+          <div>
+            <Button variant="link" size="sm" onClick={() => setReporting(true)}>
+              {t("tale.report")}
+            </Button>
+          </div>
+        ) : null}
+        {reporting ? (
+          <ReportDialog taleWorkId={tale.workId} onClose={() => setReporting(false)} />
+        ) : null}
       </div>
     </div>
   );
@@ -152,7 +164,8 @@ export function TalePanel({
   const current = tale.data?.status ?? (request.isSuccess ? request.data.status : status);
 
   let body: React.ReactNode = null;
-  if (current === "ready" && tale.data) body = <ReadyTale tale={tale.data} />;
+  if (current === "ready" && tale.data)
+    body = <ReadyTale tale={tale.data} canReport={canRequest} />;
   else if (current === "generating")
     body = (
       <p className="flex items-center gap-2" role="status">

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DAY_MS, dayBucket } from "../../src/shared/dates.ts";
 import type { BookDetail } from "../../src/shared/schemas/library.ts";
 import type { Tale } from "../../src/shared/schemas/tales.ts";
-import { dailyCounters, tales } from "../../src/worker/db/schema.ts";
+import { dailyCounters, reports, tales } from "../../src/worker/db/schema.ts";
 import { TALE_RETRY_HINT } from "../../src/worker/services/ai/tale-writer.ts";
 import { type CatalogFakes, catalogFakes, drainJobs, seedWork } from "./catalog-fakes.ts";
 import { db, T0 } from "./helpers.ts";
@@ -158,6 +158,49 @@ describe("Tales", () => {
     expect(res.status).toBe(503);
     expect(await errorCode(res)).toBe("AI_BUDGET_EXHAUSTED");
     await db.delete(dailyCounters).where(eq(dailyCounters.key, "ai_requests"));
+  });
+});
+
+describe("Tale reports", () => {
+  it("SPEC-1.0.8 FR-SAFE-01 FR-TALE-03 a member reports a ready Tale once while it's open", async () => {
+    const { actor, call, sent, queue, clock } = marketplaceApp();
+    const member = await actor();
+    const workId = await taleWork();
+    const path = `/api/v1/books/${workId}/tale/report`;
+    const body = { reason: "inaccurate", details: "The year is wrong." };
+
+    // Nothing to report until the Tale is ready.
+    const early = await member.req(path, { method: "POST", body });
+    expect(early.status).toBe(404);
+    expect(await errorCode(early)).toBe("TALE_NOT_FOUND");
+
+    fakes.gemini.push({ kind: "json", value: GOOD_TALE });
+    await member.req(`/api/v1/books/${workId}/tale`, { method: "POST" });
+    await drainJobs(sent, queue, () => clock.now);
+
+    expect((await call(path, { method: "POST", body })).status).toBe(401);
+    expect((await member.req(path, { method: "POST", body: { reason: "spam" } })).status).toBe(400);
+    expect((await member.req(path, { method: "POST", body })).status).toBe(202);
+    expect((await member.req(path, { method: "POST", body })).status).toBe(202);
+
+    const rows = await db.select().from(reports).where(eq(reports.targetId, workId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      targetType: "tale",
+      targetUserId: null,
+      reason: "inaccurate",
+      details: "The year is wrong.",
+      status: "open",
+    });
+    const tale = await db.select().from(tales).where(eq(tales.workId, workId)).get();
+    expect(tale?.reportCount).toBe(1);
+
+    // The general report endpoint still refuses Tale targets.
+    const general = await member.req("/api/v1/reports", {
+      method: "POST",
+      body: { targetType: "tale", targetId: workId, reason: "other" },
+    });
+    expect(general.status).toBe(400);
   });
 });
 

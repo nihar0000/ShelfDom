@@ -1,6 +1,6 @@
 /** Tales (SPEC.md §4.7.6, FR-TALE). Polls every 3 s while the scribe is writing. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { taleSchema } from "../../shared/schemas/tales.ts";
+import { type TaleReportInput, taleSchema } from "../../shared/schemas/tales.ts";
 import { api } from "../lib/api.ts";
 import { bookKeys } from "./use-books.ts";
 
@@ -26,5 +26,13 @@ export function useRequestTale(workId: string) {
       queryClient.setQueryData(taleKeys.detail(workId), tale);
       void queryClient.invalidateQueries({ queryKey: bookKeys.detail(workId) });
     },
+  });
+}
+
+/** SPEC 1.0.8: report a ready Tale to the moderators. */
+export function useReportTale(workId: string) {
+  return useMutation({
+    mutationFn: (input: TaleReportInput) =>
+      api(`/books/${workId}/tale/report`, { method: "POST", body: input }),
   });
 }

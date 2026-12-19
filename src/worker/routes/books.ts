@@ -16,13 +16,14 @@ import {
 } from "../../shared/schemas/books.ts";
 import type { BookDetail } from "../../shared/schemas/library.ts";
 import { workListingsQuerySchema } from "../../shared/schemas/listings.ts";
+import { taleReportSchema } from "../../shared/schemas/tales.ts";
 import type { Db } from "../db/client.ts";
 import { copies, tales, users, wantedItems } from "../db/schema.ts";
 import type { AppContext, AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 import { UpstreamError } from "../lib/upstream.ts";
 import { validate } from "../lib/validate.ts";
-import { memberOrNull, requireRole } from "../middleware/require-role.ts";
+import { authOf, memberOrNull, requireRole } from "../middleware/require-role.ts";
 import { affiliateLinks } from "../services/affiliate.ts";
 import { getWork } from "../services/catalog/open-library.ts";
 import { lookupIsbn, searchBooks } from "../services/catalog/resolver.ts";
@@ -37,7 +38,7 @@ import {
 } from "../services/catalog/works-repo.ts";
 import { ownedCopiesOfWorks, ownedWorkIds, toCopyDto } from "../services/library.ts";
 import { searchListings, searchOrigin } from "../services/marketplace/listings.ts";
-import { getTale, requestTale } from "../services/tales.ts";
+import { getTale, reportTale, requestTale } from "../services/tales.ts";
 import { myWantedFor } from "../services/wanted.ts";
 
 const PUBLIC_CACHE = "public, max-age=300";
@@ -116,6 +117,22 @@ async function nearbyListings(
 const workParamSchema = z.object({ workId: workIdSchema });
 
 export const bookRoutes = new Hono<AppEnv>()
+  .post(
+    "/books/:workId/tale/report",
+    requireRole("member"),
+    validate("param", workParamSchema),
+    validate("json", taleReportSchema),
+    async (c) => {
+      await reportTale(
+        c.get("db"),
+        authOf(c.get("auth")).user.id,
+        c.req.valid("param").workId,
+        c.req.valid("json"),
+        c.get("clock")(),
+      );
+      return c.body(null, 202);
+    },
+  )
   .get("/books/:workId/tale", validate("param", workParamSchema), async (c) =>
     c.json(await getTale(c.get("db"), c.req.valid("param").workId)),
   )

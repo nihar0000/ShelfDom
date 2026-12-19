@@ -1,7 +1,7 @@
 /** Tales (SPEC.md §4.3 `Tale`, §4.7.6 tale routes, FR-TALE). */
 import { z } from "zod";
-import { TALE_STATUS } from "../enums.ts";
-import { cleanString } from "./common.ts";
+import { TALE_REPORT_REASON, TALE_STATUS } from "../enums.ts";
+import { cleanString, VALIDATION_MESSAGES } from "./common.ts";
 
 /** FR-TALE-05 source licences; the marker number is fixed by the §13.3 prompt. */
 export const TALE_SOURCES = {
@@ -35,11 +35,14 @@ export const taleSchema = z.object({
 });
 export type Tale = z.infer<typeof taleSchema>;
 
-export const TALE_REPORT_REASONS = ["inaccurate", "spoiler", "offensive", "other"] as const;
 export const taleReportSchema = z
   .object({
-    reason: z.enum(TALE_REPORT_REASONS),
-    details: cleanString({ max: 1000, multiline: true }).optional(),
+    reason: z.enum(TALE_REPORT_REASON, { error: VALIDATION_MESSAGES.reportReason }),
+    details: cleanString({
+      max: 1000,
+      message: VALIDATION_MESSAGES.reportDetails,
+      multiline: true,
+    }).optional(),
   })
   .strict();
 export type TaleReportInput = z.infer<typeof taleReportSchema>;

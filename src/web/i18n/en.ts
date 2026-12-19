@@ -325,6 +325,7 @@ export const en = {
     resume: "Resume",
     stop: "Stop",
     source: "Source {n}",
+    report: "Report a problem",
   },
   affiliate: {
     heading: "Buy new",
@@ -944,6 +945,8 @@ export const en = {
     reason_underage: "Underage member",
     reason_offensive: "Offensive",
     reason_other: "Something else",
+    reason_inaccurate: "Inaccurate",
+    reason_spoiler: "Gives away the plot",
     details: "Details (optional)",
     submit: "Send report",
     sent: "Thanks. Our moderators will take a look.",

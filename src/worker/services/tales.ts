@@ -2,9 +2,11 @@
  * Tales (SPEC.md §2.3.17 FR-TALE-02, 03, 07, 08; §4.7.6 tale routes). The
  * writing itself runs in the `tale.generate` job (`jobs/tale-generate.ts`).
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { DAY_MS, MINUTE_MS, toIso } from "../../shared/dates.ts";
-import type { Tale } from "../../shared/schemas/tales.ts";
+import { newId } from "../../shared/ids.ts";
+import type { Tale, TaleReportInput } from "../../shared/schemas/tales.ts";
+import { runBatch } from "../db/batch.ts";
 import type { Db } from "../db/client.ts";
 import { tales } from "../db/schema.ts";
 import type { AppConfig } from "../env.ts";
@@ -82,4 +84,32 @@ export async function requestTale(
     .get();
   await jobs.send({ type: "tale.generate", v: 1, workId });
   return { status: 202, tale: toTaleDto(saved) };
+}
+
+/**
+ * `POST /books/:workId/tale/report` (SPEC 1.0.8, FR-SAFE-01, FR-TALE-03): a
+ * report with target `tale` for the admin queue, and `report_count` + 1, in one
+ * batch. A repeat while the member's report is open changes nothing.
+ */
+export async function reportTale(
+  db: Db,
+  reporterId: string,
+  workId: string,
+  input: TaleReportInput,
+  now: number,
+): Promise<void> {
+  const tale = await db
+    .select({ status: tales.status })
+    .from(tales)
+    .where(eq(tales.workId, workId))
+    .get();
+  if (tale?.status !== "ready") throw new AppError("TALE_NOT_FOUND");
+  const id = newId("rpt", now);
+  await runBatch(db, [
+    // OR IGNORE: the open-report unique index turns a repeat into a no-op.
+    db.run(sql`INSERT OR IGNORE INTO reports (id, reporter_id, target_type, target_id, target_user_id, reason, details, status, created_at)
+      VALUES (${id}, ${reporterId}, 'tale', ${workId}, NULL, ${input.reason}, ${input.details || null}, 'open', ${now})`),
+    db.run(sql`UPDATE tales SET report_count = report_count + 1, updated_at = ${now}
+      WHERE work_id = ${workId} AND EXISTS (SELECT 1 FROM reports WHERE id = ${id})`),
+  ]);
 }

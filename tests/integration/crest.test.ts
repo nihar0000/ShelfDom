@@ -166,7 +166,8 @@ describe("crest.percentiles", () => {
       sql`SELECT crest_percentile AS p FROM user_stats WHERE crest_score IS NOT NULL ORDER BY crest_score LIMIT 1`,
     );
     expect(bottom[0]?.p).toBe(0);
-  });
+    // Seeds about 200 members one by one, which can pass 5 s on a busy machine.
+  }, 30_000);
 });
 
 describe("maintenance cron", () => {

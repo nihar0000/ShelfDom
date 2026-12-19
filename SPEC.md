@@ -549,7 +549,7 @@ Enforcement: Hono middleware `requireRole(...)` gates each route, and every data
 
 - **FR-TALE-01** Sources: the Open Library work description and the English Wikipedia page summary. The Wikipedia page is found by searching "{title} {author last name}" and accepted only if its title scores ≥ 85 against the work title (token-set ratio) and its extract mentions the author's last name.
 - **FR-TALE-02** Gemini writes the Tale only from those sources (prompt and schema in §13.3). If the model returns `insufficient: true`, or validation fails twice, the Tale is `unavailable`; it can be retried after 30 days.
-- **FR-TALE-03** Each work has at most one Tale, cached permanently. It's regenerated only when an admin approves a report about it.
+- **FR-TALE-03** Each work has at most one Tale, cached permanently. It's regenerated only when an admin approves a report about it: **Remove content** on a Tale report clears the Tale, so the next member request writes it again. Each report adds 1 to `tales.report_count`.
 - **FR-TALE-04** Content: a hook (≤ 140 characters), 3 to 5 facts (≤ 200 characters each), a backstory of 80 to 160 words; spoiler-free beyond the premise; Canadian English.
 - **FR-TALE-05** Display: decorative drop cap, sources with links and licences ("Wikipedia, CC BY-SA 4.0"; "Open Library"), the label "Written by AI from the sources below. It may contain mistakes." and a **Report a problem** link.
 - **FR-TALE-06** **Listen** uses the Web Speech API (`speechSynthesis`), preferring en-CA, then en-GB, then en-US, then the default voice; rate 0.95; play, pause and stop controls. The button is hidden when the API isn't supported.
@@ -558,7 +558,7 @@ Enforcement: Hono middleware `requireRole(...)` gates each route, and every data
 
 #### 2.3.18 Trust and safety (FR-SAFE)
 
-- **FR-SAFE-01** Report targets: `user`, `copy`, `message`, `review`. Reasons: `spam`, `scam_or_fraud`, `harassment`, `prohibited_item`, `counterfeit`, `underage`, `offensive`, `other`. Optional details ≤ 1,000 characters.
+- **FR-SAFE-01** Report targets: `user`, `copy`, `message`, `review`. Reasons: `spam`, `scam_or_fraud`, `harassment`, `prohibited_item`, `counterfeit`, `underage`, `offensive`, `other`. Optional details ≤ 1,000 characters. Tale reports are stored in the same table with target `tale` (target ID = the work ID, no target member) and the reasons `inaccurate`, `spoiler`, `offensive` or `other`; they're made only through `POST /books/:workId/tale/report` (FR-TALE-03).
 - **FR-SAFE-02** A member can have only one open report per target (`REPORT_DUPLICATE`, 409).
 - **FR-SAFE-03** Members can block and unblock; blocked members are listed in settings.
 - **FR-SAFE-04** `/safety` and the trade checklist give meetup guidance (public places such as libraries, cafés or police "safe exchange zones" where available).
@@ -568,7 +568,7 @@ Enforcement: Hono middleware `requireRole(...)` gates each route, and every data
 #### 2.3.19 Admin (FR-ADMIN)
 
 - **FR-ADMIN-01** `/admin` shows: total members, members active today and in the last 7 days, active listings, offers today, trades completed in the last 7 days, open reports, AI requests today against budget, emails today against budget, and a link to error tracking.
-- **FR-ADMIN-02** `/admin/reports` lists open reports oldest first. Detail shows the target and context (for a message: the reported message with up to 5 messages on each side). Actions: dismiss, remove content, warn (system notification), suspend (with reason), unsuspend.
+- **FR-ADMIN-02** `/admin/reports` lists open reports oldest first. Detail shows the target and context (for a message: the reported message with up to 5 messages on each side). Actions: dismiss, remove content (for a Tale report: clear the Tale, FR-TALE-03), warn (system notification), suspend (with reason), unsuspend.
 - **FR-ADMIN-03** Every admin action and every admin read of a conversation writes an `audit_log` entry.
 - **FR-ADMIN-04** Target: reports reviewed within 48 hours (manual process).
 
@@ -1326,8 +1326,8 @@ erDiagram
 | `trade.cancel_reason` | `no_show`, `changed_mind`, `item_issue`, `other` |
 | `loan.status` | `active`, `returned` |
 | `message.kind` | `text`, `system` |
-| `report.target_type` | `user`, `copy`, `message`, `review` |
-| `report.reason` | `spam`, `scam_or_fraud`, `harassment`, `prohibited_item`, `counterfeit`, `underage`, `offensive`, `other` |
+| `report.target_type` | `user`, `copy`, `message`, `review`, `tale` |
+| `report.reason` | `spam`, `scam_or_fraud`, `harassment`, `prohibited_item`, `counterfeit`, `underage`, `offensive`, `other`; Tale reports only: `inaccurate`, `spoiler` |
 | `report.status` | `open`, `actioned`, `dismissed` |
 | `report.resolution` | `dismissed`, `content_removed`, `user_warned`, `user_suspended` |
 | `tale.status` | `generating`, `ready`, `unavailable` |
@@ -1774,10 +1774,10 @@ CREATE INDEX idx_blocks_blocked ON blocks(blocked_id);
 CREATE TABLE reports (
   id               TEXT PRIMARY KEY,
   reporter_id      TEXT REFERENCES users(id) ON DELETE SET NULL,
-  target_type      TEXT NOT NULL CHECK (target_type IN ('user','copy','message','review')),
+  target_type      TEXT NOT NULL CHECK (target_type IN ('user','copy','message','review','tale')),
   target_id        TEXT NOT NULL,
   target_user_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
-  reason           TEXT NOT NULL CHECK (reason IN ('spam','scam_or_fraud','harassment','prohibited_item','counterfeit','underage','offensive','other')),
+  reason           TEXT NOT NULL CHECK (reason IN ('spam','scam_or_fraud','harassment','prohibited_item','counterfeit','underage','offensive','other','inaccurate','spoiler')),
   details          TEXT CHECK (details IS NULL OR length(details) <= 1000),
   status           TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','actioned','dismissed')),
   resolution       TEXT CHECK (resolution IS NULL OR resolution IN ('dismissed','content_removed','user_warned','user_suspended')),
@@ -2130,7 +2130,7 @@ Changing `postalCode` updates `users.fsa` and every owned copy's `owner_fsa` in 
 | `GET /api/v1/books/:workId/listings` | P | `fsa?`, `radiusKm`, `sort` (`nearest`, `newest`, `price`), `cursor`, `limit` | `200 Page<Listing>` | `400 LOCATION_REQUIRED` |
 | `GET /api/v1/books/:workId/tale` | P | – | `200 Tale` | `404 TALE_NOT_FOUND` |
 | `POST /api/v1/books/:workId/tale` | M | – | `202 Tale` (generating) or `200 Tale` (already ready) | `503 AI_BUDGET_EXHAUSTED`, `409 TALE_RETRY_LATER` (details.retryAfter) |
-| `POST /api/v1/books/:workId/tale/report` | M | `{ reason: "inaccurate" \| "spoiler" \| "offensive" \| "other", details? }` | `202` | `404 TALE_NOT_FOUND` |
+| `POST /api/v1/books/:workId/tale/report` | M | `{ reason: "inaccurate" \| "spoiler" \| "offensive" \| "other", details? }` | `202` (a repeat while the member's report is still open is accepted without a new row) | `404 TALE_NOT_FOUND` (no ready Tale) |
 
 #### 4.7.7 Library
 
@@ -3697,4 +3697,5 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0.5 | 2026-12-15 | Found on staging after M3, founder-approved: scan matching picked the wrong book when several catalogue titles contained every word read from the spine (all scored 100, first listed won) and missed books whose catalogue author spelling differs. FR-CAT-04 adds tie-breaks (title closeness, then popularity); §13.4 removes parenthesised roles such as "(Author)" before taking an author's last name; new FR-CAT-11 retries Open Library by title alone when title + author finds nothing (worst case 9 subrequests per item). §12 item 15 records "add a book by hand" as a proposed feature, not scheduled. |
 | 1.0.6 | 2026-12-18 | Found at M4, founder-approved: §4.7.9 adds `GET /api/v1/wanted/:wantedId` (owner only, active or fulfilled entries, read-only like the list), so `/wanted/:wantedId` loads one entry and a link to a fulfilled entry no longer shows "not found". |
 | 1.0.7 | 2026-12-18 | M4 approved by the founder, with these amendments found at M4: E-6.3 the seller learns of a withdrawn offer from a system message in the conversation (§13.5 has no `offer_withdrawn` type); §4.7.12 the trade-cancel `note` is validated but not stored (no column in v1); §4.8 the morning job handles at most 25 trade actions per run to stay inside the Free plan limits; §9 M4 the `wanted.match` and `push.send` handlers live in services, dispatched by the queue consumer, instead of separate `jobs/` files. |
+| 1.0.8 | 2026-12-19 | Tale reports (founder decision at M5): the `reports` table also accepts target `tale` (target ID = work ID) with the Tale-only reasons `inaccurate` and `spoiler` (§4.4 enums and DDL, migration `0002_tale_reports.sql`); FR-SAFE-01, FR-TALE-03 and FR-ADMIN-02 say how Tale reports are made and that **Remove content** clears the Tale for rewriting; §4.7.6 the report endpoint accepts a repeat while the member's report is open. |
 

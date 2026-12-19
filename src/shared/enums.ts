@@ -66,6 +66,11 @@ export const REPORT_REASON = [
   "offensive",
   "other",
 ] as const;
+/** Reasons for reporting a Tale (§4.7.6, FR-SAFE-01). */
+export const TALE_REPORT_REASON = ["inaccurate", "spoiler", "offensive", "other"] as const;
+/** Every stored target and reason: member reports plus Tale reports (SPEC 1.0.8). */
+export const REPORT_TARGET_TYPE_STORED = [...REPORT_TARGET_TYPE, "tale"] as const;
+export const REPORT_REASON_STORED = [...REPORT_REASON, "inaccurate", "spoiler"] as const;
 export const REPORT_STATUS = ["open", "actioned", "dismissed"] as const;
 export const REPORT_RESOLUTION = [
   "dismissed",
