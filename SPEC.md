@@ -199,7 +199,7 @@ Edge cases: E-3.1 unknown ISBN shows **Search by title instead**. E-3.2 a non-bo
 |---|---|---|
 | E-6.1 | Recipient doesn't respond within 72 h | Offer becomes `expired`; both are notified. |
 | E-6.2 | Fourth counter attempted | Rejected with `OFFER_COUNTER_LIMIT`; the only options left are accept or decline. |
-| E-6.3 | Buyer withdraws a pending offer | Status `withdrawn`; seller notified. |
+| E-6.3 | Buyer withdraws a pending offer | Status `withdrawn`; seller notified by a system message in the offer's conversation (no separate notification type). |
 | E-6.4 | Seller accepts a different offer | All other open offers on the copy become `superseded`; those buyers are notified. |
 | E-6.5 | Seller changes the price after an offer | Existing offers keep their own amounts. |
 | E-6.6 | Seller makes the copy Private or removes it | Open offers become `declined` with reason `unavailable`. Removal is blocked while a trade is `arranging`. |
@@ -1137,11 +1137,9 @@ shelfdom/
 │   │   │   ├── client.ts
 │   │   │   └── batch.ts               # atomic batch helpers
 │   │   ├── jobs/
-│   │   │   ├── consumer.ts            # dispatch by message type
+│   │   │   ├── consumer.ts            # dispatch by message type (wanted.match and push.send run service code directly)
 │   │   │   ├── scan-resolve.ts
-│   │   │   ├── wanted-match.ts
 │   │   │   ├── tale-generate.ts
-│   │   │   ├── push-send.ts
 │   │   │   ├── email-send.ts
 │   │   │   ├── crest-recompute.ts
 │   │   │   └── account-purge.ts
@@ -2197,7 +2195,7 @@ Changing `postalCode` updates `users.fsa` and every owned copy's `owner_fsa` in 
 | `GET /api/v1/trades` | M | `status` (`arranging`, `completed`, `closed`), `cursor`, `limit` | `200 Page<Trade>` | – |
 | `GET /api/v1/trades/:tradeId` | M (participant) | – | `200 Trade` | `404 NOT_FOUND` |
 | `POST /api/v1/trades/:tradeId/confirm` | M (participant), Idem | `{ addToShelf: boolean }` | `200 Trade` | `409 TRADE_NOT_ARRANGING` |
-| `POST /api/v1/trades/:tradeId/cancel` | M (participant) | `{ reason, note? }` (`note` ≤ 280, private) | `200 Trade` | `409 TRADE_NOT_ARRANGING` |
+| `POST /api/v1/trades/:tradeId/cancel` | M (participant) | `{ reason, note? }` (`note` ≤ 280, validated but not stored in v1) | `200 Trade` | `409 TRADE_NOT_ARRANGING` |
 | `POST /api/v1/trades/:tradeId/review` | M (participant) | `{ rating, comment? }` | `201 Review` | `409 REVIEW_NOT_ALLOWED`, `409 REVIEW_EXISTS` |
 | `PATCH /api/v1/reviews/:reviewId` | M (author) | any of `{ rating, comment }` | `200 Review` | `409 REVIEW_EDIT_WINDOW_CLOSED` |
 | `DELETE /api/v1/reviews/:reviewId` | M (author) or A | – | `204` | `409 REVIEW_EDIT_WINDOW_CLOSED` (authors only) |
@@ -2300,7 +2298,7 @@ Members, pending users and visitors calling any `/api/v1/admin/*` endpoint recei
 |---|---|---|
 | `*/15 * * * *` | every-15-min | Expire pending offers past `expires_at` (in-app notifications only, no push); expire scans in `extracting` for more than 10 minutes as `failed` |
 | `30 7 * * *` | maintenance (silent) | Delete expired sessions, email tokens older than 24 h, notifications older than 90 days, `copy_views` older than 30 days, idempotency keys older than 24 h, scans unconfirmed for 30 days (status `expired`, items deleted); erase loan borrower names 12 months after return; queue `crest.recompute` for members with `crest_dirty = 1`; queue `crest.percentiles`; queue `account.purge` for members deleted ≥ 30 days ago |
-| `0 14 * * *` | morning (member-facing) | Trade reminders (3 and 7 days after one confirmation), auto-complete (14 days), unconfirmed timeout (30 days); loan reminders by Toronto date; digests (queue `email.send` within the email budget, §6.6) |
+| `0 14 * * *` | morning (member-facing) | Trade reminders (3 and 7 days after one confirmation), auto-complete (14 days), unconfirmed timeout (30 days), at most 25 trade actions per run (the rest wait for the next day); loan reminders by Toronto date; digests (queue `email.send` within the email budget, §6.6) |
 
 ### 4.9 External service contracts
 
@@ -3249,7 +3247,7 @@ Each milestone is a vertical slice: schema, API, UI and tests for its features s
 - [ ] `src/shared/demand.ts`; `src/shared/schemas/listings.ts`, `wanted.ts`, `offers.ts`, `trades.ts`, `messages.ts`, `notifications.ts`, `safety.ts`
 - [ ] `src/worker/services/marketplace/listings.ts`, `offers.ts`, `trades.ts`, `wanted-matcher.ts`, `demand.ts`
 - [ ] `src/worker/services/messaging.ts`, `notifications.ts`, `push/vapid.ts`
-- [ ] `src/worker/jobs/wanted-match.ts`, `push-send.ts`; `src/worker/cron/morning.ts`
+- [ ] `wanted.match` in `src/worker/services/marketplace/wanted-matcher.ts`, `push.send` in `src/worker/services/push/subscriptions.ts` (dispatched by `src/worker/jobs/consumer.ts`); `src/worker/cron/morning.ts`
 - [ ] `src/worker/routes/listings.ts`, `wanted.ts`, `offers.ts`, `trades.ts`, `reviews.ts`, `conversations.ts`, `notifications.ts`, `push.ts`, `safety.ts`, `users.ts`
 - [ ] `src/web/sw.ts` (push handler), `src/web/lib/push.ts`, `src/web/hooks/use-polling.ts`, `use-page-visible.ts`
 - [ ] `src/web/components/domain/`: `listing-card`, `distance-tag`, `demand-meter`, `offer-card`, `offer-composer`, `trade-checklist`, `message-thread`, `message-composer`, `notification-bell`, `notification-item`, `report-dialog`, `block-dialog`, `safety-banner`, `rating-stars`, `wax-seal`
@@ -3698,4 +3696,5 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0.4 | 2026-12-08 | Found at M2, founder-approved: §6.5 cross-site request protection is a small custom middleware instead of Hono `csrf()`, so a state-changing request with a missing Origin is also refused and errors use the §4.6 envelope. §4.10 area label: the part after a slash inside brackets is dropped ("Scarborough (Malvern / Rouge River)" shows as "Scarborough (Malvern) area"), and Canada Post "Reserved" FSAs (for example H0H) are left out of the bundled dataset. §8.1 coverage: the Worker integration suites also run under Node with a SQLite D1 test double, so Worker code counts toward the 80% threshold. FR-AUTH-03: the email link carries the post-sign-in path with the token in the URL fragment (`#token=…&next=…`). |
 | 1.0.5 | 2026-12-15 | Found on staging after M3, founder-approved: scan matching picked the wrong book when several catalogue titles contained every word read from the spine (all scored 100, first listed won) and missed books whose catalogue author spelling differs. FR-CAT-04 adds tie-breaks (title closeness, then popularity); §13.4 removes parenthesised roles such as "(Author)" before taking an author's last name; new FR-CAT-11 retries Open Library by title alone when title + author finds nothing (worst case 9 subrequests per item). §12 item 15 records "add a book by hand" as a proposed feature, not scheduled. |
 | 1.0.6 | 2026-12-18 | Found at M4, founder-approved: §4.7.9 adds `GET /api/v1/wanted/:wantedId` (owner only, active or fulfilled entries, read-only like the list), so `/wanted/:wantedId` loads one entry and a link to a fulfilled entry no longer shows "not found". |
+| 1.0.7 | 2026-12-18 | M4 approved by the founder, with these amendments found at M4: E-6.3 the seller learns of a withdrawn offer from a system message in the conversation (§13.5 has no `offer_withdrawn` type); §4.7.12 the trade-cancel `note` is validated but not stored (no column in v1); §4.8 the morning job handles at most 25 trade actions per run to stay inside the Free plan limits; §9 M4 the `wanted.match` and `push.send` handlers live in services, dispatched by the queue consumer, instead of separate `jobs/` files. |
 
