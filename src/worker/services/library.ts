@@ -1,7 +1,7 @@
 /**
  * Library actions (SPEC.md §2.3.3 FR-LIB, §2.3.7 FR-OWN, §4.7.7).
- * Copies are mapped to the §4.7.1 `Copy` shape. Demand levels (M4) and loans
- * (M5) are null until those features exist.
+ * Copies are mapped to the §4.7.1 `Copy` shape. `demandLevel` and
+ * `activeLoan` are added by the routes (`withDemandLevels`, `withActiveLoans`).
  */
 import { and, asc, count, desc, eq, inArray, ne, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -301,7 +301,7 @@ export async function getCopyDetail(
 ): Promise<CopyDetail> {
   const row = await ownedCopy(db, ownerId, copyId);
   const openOffers = await openOffersForCopy(db, config, ownerId, row.copy.id, now);
-  // Loans arrive in M5, so the history is empty until then.
+  // The route adds `loanHistory` (services/loans.ts), which imports this file.
   return { ...toCopyDto(config, row), openOffers, loanHistory: [] };
 }
 

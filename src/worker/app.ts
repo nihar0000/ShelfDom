@@ -26,6 +26,7 @@ import { geoRoutes } from "./routes/geo.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { libraryRoutes } from "./routes/library.ts";
 import { listingRoutes } from "./routes/listings.ts";
+import { loanRoutes } from "./routes/loans.ts";
 import { meRoutes } from "./routes/me.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import { offerRoutes } from "./routes/offers.ts";
@@ -76,6 +77,7 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", reviewRoutes);
   app.route("/api/v1", safetyRoutes);
   app.route("/api/v1", userRoutes);
+  app.route("/api/v1", loanRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

@@ -6,7 +6,7 @@ export const CONTROL_CLASSES =
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   /** `numeric` shows a "$" prefix and the decimal keypad (§5.5). */
-  kind?: "text" | "email" | "search" | "numeric";
+  kind?: "text" | "email" | "search" | "numeric" | "date";
   ref?: React.Ref<HTMLInputElement>;
 }
 

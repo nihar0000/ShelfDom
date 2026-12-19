@@ -24,6 +24,7 @@ import {
   patchCopy,
   removeCopy,
 } from "../services/library.ts";
+import { loanHistoryFor, withActiveLoans } from "../services/loans.ts";
 import {
   type DemandOwner,
   demandForCopy,
@@ -43,8 +44,9 @@ export const libraryRoutes = new Hono<AppEnv>()
     const db = c.get("db");
     const { user } = authOf(c.get("auth"));
     const page = await listLibrary(db, c.get("config"), user.id, c.req.valid("query"));
-    const items = await withDemandLevels(db, demandOwner(user), page.items, c.get("clock")());
-    return c.json({ ...page, items });
+    const now = c.get("clock")();
+    const leveled = await withDemandLevels(db, demandOwner(user), page.items, now);
+    return c.json({ ...page, items: await withActiveLoans(db, leveled, now) });
   })
   .post("/library", requireRole("member"), validate("json", createCopySchema), async (c) => {
     const result = await createCopy(
@@ -91,8 +93,11 @@ export const libraryRoutes = new Hono<AppEnv>()
       c.req.valid("param").copyId,
       c.get("clock")(),
     );
-    const [withLevel] = await withDemandLevels(db, demandOwner(user), [detail], c.get("clock")());
-    return c.json(withLevel ?? detail);
+    const now = c.get("clock")();
+    const [withLevel = detail] = await withDemandLevels(db, demandOwner(user), [detail], now);
+    const [withLoan = withLevel] = await withActiveLoans(db, [withLevel], now);
+    const loanHistory = await loanHistoryFor(db, c.get("config"), user.id, detail.id, now);
+    return c.json({ ...withLoan, loanHistory });
   })
   .get(
     "/library/:copyId/demand",

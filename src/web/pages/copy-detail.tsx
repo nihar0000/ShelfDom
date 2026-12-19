@@ -1,9 +1,9 @@
 /**
  * `/library/:copyId` (SPEC.md FR-LIB-02 to FR-LIB-04, FR-LIB-06, FR-LIB-09):
  * cover, details, location, status, demand, offers and lending panels, with
- * edit and remove actions. Lending (M5) shows its empty state until loans exist.
+ * edit and remove actions, and the lending panel (FR-LOAN-01, FR-LOAN-05).
  */
-import { MapPin, Pencil, Trash2 } from "lucide-react";
+import { BookUp, MapPin, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
 import { z } from "zod";
@@ -16,12 +16,15 @@ import {
   type CopyVisibility,
 } from "../../shared/enums.ts";
 import { centsToInputValue, parseDollarsToCents } from "../../shared/money.ts";
-import type { Copy, PatchCopyInput } from "../../shared/schemas/library.ts";
+import type { Copy, CopyDetail, PatchCopyInput } from "../../shared/schemas/library.ts";
+import { loanSchema } from "../../shared/schemas/loans.ts";
 import type { Me } from "../../shared/schemas/me.ts";
 import { offerSchema } from "../../shared/schemas/offers.ts";
 import { BookCover } from "../components/domain/book-cover.tsx";
 import { ConditionBadge } from "../components/domain/condition-badge.tsx";
 import { DemandMeter } from "../components/domain/demand-meter.tsx";
+import { LendDialog } from "../components/domain/lend-dialog.tsx";
+import { LoanRow } from "../components/domain/loan-row.tsx";
 import { OfferCard } from "../components/domain/offer-card.tsx";
 import { PriceTag } from "../components/domain/price-tag.tsx";
 import { requestPushPrompt } from "../components/domain/push-prompt.tsx";
@@ -284,11 +287,49 @@ function OffersPanel({ offers, me }: { offers: unknown[]; me: string }) {
   );
 }
 
+const loanHistorySchema = z.array(loanSchema);
+
+/** FR-LOAN-01, FR-LOAN-05: lend an available copy, or return the active loan; the last 5 loans below. */
+function LendingPanel({ copy, onLend }: { copy: CopyDetail; onLend: () => void }) {
+  const parsed = loanHistorySchema.safeParse(copy.loanHistory);
+  const history = parsed.success ? parsed.data : [];
+  const active = history.find((loan) => loan.status === "active");
+  const past = history.filter((loan) => loan.status === "returned");
+  return (
+    <div className="flex flex-col gap-3">
+      {active ? (
+        <ul>
+          <LoanRow loan={active} />
+        </ul>
+      ) : copy.availability === "available" ? (
+        <>
+          <p className="text-ink-muted">{t("copy.notLent")}</p>
+          <Button variant="secondary" icon={<BookUp className="size-4" />} onClick={onLend}>
+            {t("loans.lend")}
+          </Button>
+        </>
+      ) : (
+        <p className="text-ink-muted">{t("loans.notLendable")}</p>
+      )}
+      {past.length > 0 ? (
+        <>
+          <h3 className="font-medium text-sm">{t("loans.historyHeading")}</h3>
+          <ul>
+            {past.map((loan) => (
+              <LoanRow key={loan.id} loan={loan} />
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function CopyDetailPage() {
   const { copyId = "" } = useParams();
   const user = useOutletContext<Me>();
   const copy = useCopy(copyId);
-  const [dialog, setDialog] = useState<"edit" | "remove" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "remove" | "lend" | null>(null);
   usePageTitle(copy.data?.work.title ?? t("library.title"));
 
   const back = (
@@ -405,10 +446,11 @@ export function CopyDetailPage() {
           <OffersPanel offers={data.openOffers} me={user.id} />
         </Panel>
         <Panel title={t("copy.lendingHeading")}>
-          <p className="text-ink-muted">{t("copy.notLent")}</p>
+          <LendingPanel copy={data} onLend={() => setDialog("lend")} />
         </Panel>
       </div>
       {dialog === "edit" ? <EditCopyDialog copy={data} onClose={() => setDialog(null)} /> : null}
+      {dialog === "lend" ? <LendDialog copyId={data.id} onClose={() => setDialog(null)} /> : null}
       {dialog === "remove" ? (
         <RemoveCopyDialog copy={data} onClose={() => setDialog(null)} />
       ) : null}

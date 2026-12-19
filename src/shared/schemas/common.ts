@@ -45,6 +45,9 @@ export const VALIDATION_MESSAGES = {
   reviewComment: "Keep reviews under 500 characters.",
   reportReason: "Choose a reason.",
   reportDetails: "Keep details under 1,000 characters.",
+  loanBorrower: "Enter a name or a Shelfdom handle.",
+  loanDue: "Pick a date within the next year.",
+  loanNote: "Keep notes under 280 characters.",
   invalidText: "Remove special characters and try again.",
   required: "This field is required.",
 } as const;

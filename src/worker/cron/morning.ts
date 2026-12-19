@@ -1,10 +1,11 @@
 /**
  * Morning, 14:00 UTC (SPEC.md §4.8): trade reminders, auto-complete and the
- * unconfirmed timeout. Loan reminders and digests join this schedule in M5.
+ * unconfirmed timeout, and loan reminders (FR-LOAN-04). Digests join in M5 slice 4.
  */
 import type { Db } from "../db/client.ts";
 import type { JobMessage } from "../jobs/messages.ts";
 import type { Logger } from "../lib/logger.ts";
+import { loanReminders } from "../services/loans.ts";
 import { tradeHousekeeping } from "../services/marketplace/trades.ts";
 
 export async function morning(
@@ -14,5 +15,6 @@ export async function morning(
   logger: Logger,
 ): Promise<void> {
   const trades = await tradeHousekeeping(db, jobs, now);
-  logger.info("cron_morning", trades);
+  const loans = await loanReminders(db, jobs, now);
+  logger.info("cron_morning", { ...trades, ...loans });
 }

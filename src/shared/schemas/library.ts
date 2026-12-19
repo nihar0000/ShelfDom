@@ -31,6 +31,7 @@ export const loanSummarySchema = z.object({
   dueAt: z.iso.datetime().nullable(),
   overdue: z.boolean(),
 });
+export type LoanSummary = z.infer<typeof loanSummarySchema>;
 
 export const copySchema = z.object({
   id: z.string(),
@@ -150,7 +151,7 @@ export type LibraryCheckResponse = z.infer<typeof libraryCheckResponseSchema>;
 /**
  * `GET /library/:copyId`. `openOffers` holds `Offer` objects; it is parsed with
  * `offerSchema` where used, because `offers.ts` imports this file. `loanHistory`
- * stays empty until loans exist (M5).
+ * holds the last 5 `Loan` objects (parsed with `loanSchema`, same reason).
  */
 export const copyDetailSchema = copySchema.extend({
   openOffers: z.array(z.unknown()),
