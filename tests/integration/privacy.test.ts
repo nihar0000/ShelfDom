@@ -65,6 +65,9 @@ describe("GET /me/export", () => {
     );
     const data = await res.json<Record<string, unknown> & { user: { email: string } }>();
     expect(data.user.email).toBe(member.user.email);
+    // M5 criterion 4: the counterpart appears by handle only, never by email or ID.
+    expect(JSON.stringify(data)).not.toContain(other.user.email);
+    expect(JSON.stringify(data)).not.toContain(other.user.id);
     expect(data).toMatchObject({
       copies: [{ title: "Export Book" }],
       conversations: [
