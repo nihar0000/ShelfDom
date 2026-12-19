@@ -318,6 +318,13 @@ async function completeTrade(
         )
       : null,
     receivedCopyStatement(db, row.id, "buyer_id", "buyer_add_to_shelf", "copy_id", done, now),
+    // FR-CREST-07: both shelves changed.
+    db.run(
+      sql`UPDATE users SET crest_dirty = 1 WHERE ${inList(
+        sql.raw("id"),
+        [row.sellerId, row.buyerId].filter((id): id is string => id !== null),
+      )} AND ${done}`,
+    ),
     row.swapCopyId
       ? receivedCopyStatement(
           db,

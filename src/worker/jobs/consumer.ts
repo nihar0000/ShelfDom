@@ -8,6 +8,7 @@ import { createDb } from "../db/client.ts";
 import { type Bindings, loadConfig } from "../env.ts";
 import { createLogger } from "../lib/logger.ts";
 import { SubrequestBudget } from "../lib/upstream.ts";
+import { recomputeCrests, recomputePercentiles } from "../services/crest.ts";
 import { runWantedMatch } from "../services/marketplace/wanted-matcher.ts";
 import { runPushSend } from "../services/push/subscriptions.ts";
 import { jobMessageSchema } from "./messages.ts";
@@ -55,6 +56,12 @@ export async function handleQueue(
           break;
         case "push.send":
           await runPushSend(db, config, job, clock(), budget);
+          break;
+        case "crest.recompute":
+          await recomputeCrests(db, env.JOBS, job.userIds, clock());
+          break;
+        case "crest.percentiles":
+          await recomputePercentiles(db);
           break;
       }
       message.ack();

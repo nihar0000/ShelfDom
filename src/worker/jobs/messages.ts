@@ -32,9 +32,26 @@ export const pushSendMessageSchema = z.object({
 });
 export type PushSendMessage = z.infer<typeof pushSendMessageSchema>;
 
+export const crestRecomputeMessageSchema = z.object({
+  type: z.literal("crest.recompute"),
+  v: z.literal(1),
+  userIds: z
+    .array(z.string().regex(idPattern("usr")))
+    .min(1)
+    .max(25),
+});
+export type CrestRecomputeMessage = z.infer<typeof crestRecomputeMessageSchema>;
+
+export const crestPercentilesMessageSchema = z.object({
+  type: z.literal("crest.percentiles"),
+  v: z.literal(1),
+});
+
 export const jobMessageSchema = z.discriminatedUnion("type", [
   scanResolveMessageSchema,
   wantedMatchMessageSchema,
   pushSendMessageSchema,
+  crestRecomputeMessageSchema,
+  crestPercentilesMessageSchema,
 ]);
 export type JobMessage = z.infer<typeof jobMessageSchema>;

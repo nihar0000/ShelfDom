@@ -13,6 +13,7 @@ import type { AppContext, AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 import { validate } from "../lib/validate.ts";
 import { authOf, requireRole } from "../middleware/require-role.ts";
+import { getCrest } from "../services/crest.ts";
 import {
   acknowledgeScanNotice,
   checkHandle,
@@ -30,6 +31,17 @@ function pendingUser(c: AppContext) {
 }
 
 export const meRoutes = new Hono<AppEnv>()
+  .get("/me/crest", requireRole("member"), async (c) =>
+    c.json(
+      await getCrest(
+        c.get("db"),
+        c.get("config"),
+        c.env.JOBS,
+        authOf(c.get("auth")).user,
+        c.get("clock")(),
+      ),
+    ),
+  )
   .get("/me", requireRole("session"), async (c) =>
     c.json(await toMe(c.get("db"), c.get("config"), authOf(c.get("auth")).user, c.get("clock")())),
   )

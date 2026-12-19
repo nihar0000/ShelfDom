@@ -47,7 +47,7 @@
       { "queue": "shelfdom-jobs-dlq", "max_batch_size": 10, "max_retries": 0 }
     ]
   },
-  "triggers": { "crons": ["*/15 * * * *", "0 14 * * *"] },
+  "triggers": { "crons": ["*/15 * * * *", "30 7 * * *", "0 14 * * *"] },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "upload_source_maps": true,
   "vars": {
@@ -110,7 +110,7 @@
           { "queue": "shelfdom-jobs-staging-dlq", "max_batch_size": 10, "max_retries": 0 }
         ]
       },
-      "triggers": { "crons": ["*/15 * * * *", "0 14 * * *"] },
+      "triggers": { "crons": ["*/15 * * * *", "30 7 * * *", "0 14 * * *"] },
       "vars": {
         "APP_ENV": "staging",
         "APP_ORIGIN": "https://shelfdom-staging.shelfdom.workers.dev",

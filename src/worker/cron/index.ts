@@ -6,6 +6,7 @@ import { createDb } from "../db/client.ts";
 import type { Bindings } from "../env.ts";
 import { createLogger } from "../lib/logger.ts";
 import { every15Min } from "./every-15-min.ts";
+import { maintenance } from "./maintenance.ts";
 import { morning } from "./morning.ts";
 
 export async function handleScheduled(
@@ -17,6 +18,9 @@ export async function handleScheduled(
   switch (controller.cron) {
     case "*/15 * * * *":
       await every15Min(db, controller.scheduledTime, logger);
+      break;
+    case "30 7 * * *":
+      await maintenance(db, env.JOBS, controller.scheduledTime, logger);
       break;
     case "0 14 * * *":
       await morning(db, env.JOBS, controller.scheduledTime, logger);
