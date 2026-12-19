@@ -1137,12 +1137,9 @@ shelfdom/
 │   │   │   ├── client.ts
 │   │   │   └── batch.ts               # atomic batch helpers
 │   │   ├── jobs/
-│   │   │   ├── consumer.ts            # dispatch by message type (wanted.match and push.send run service code directly)
+│   │   │   ├── consumer.ts            # dispatch by message type (wanted.match, push.send, crest.*, email.send and account.purge run service code directly)
 │   │   │   ├── scan-resolve.ts
-│   │   │   ├── tale-generate.ts
-│   │   │   ├── email-send.ts
-│   │   │   ├── crest-recompute.ts
-│   │   │   └── account-purge.ts
+│   │   │   └── tale-generate.ts
 │   │   ├── cron/
 │   │   │   ├── index.ts               # dispatch by cron expression
 │   │   │   ├── every-15-min.ts
@@ -3273,12 +3270,12 @@ Each milestone is a vertical slice: schema, API, UI and tests for its features s
 - [ ] `src/shared/crest.ts`
 - [ ] `src/worker/services/loans.ts`, `crest.ts`, `privacy.ts`, `moderation.ts`, `affiliate.ts`
 - [ ] `src/worker/services/ai/tale-writer.ts`, `src/worker/services/wiki/wikipedia.ts`
-- [ ] `src/worker/jobs/tale-generate.ts`, `crest-recompute.ts`, `email-send.ts`, `account-purge.ts`; `src/worker/cron/maintenance.ts`
+- [ ] `src/worker/jobs/tale-generate.ts`; `crest.recompute` and `crest.percentiles` in `src/worker/services/crest.ts`, `email.send` in `services/digest.ts`, `account.purge` in `services/privacy.ts` (dispatched by `src/worker/jobs/consumer.ts`); `src/worker/cron/maintenance.ts`
 - [ ] `src/worker/routes/loans.ts`, `admin.ts`, `affiliate.ts`, `email.ts`; `me.ts` (home, crest, export, delete)
 - [ ] `src/web/lib/speech.ts`, `share-card.ts`
 - [ ] `src/web/components/domain/`: `loan-row`, `crest-card`, `tale-panel`, `affiliate-links`
 - [ ] `src/web/pages/loans.tsx`, `crest.tsx`, `settings/data.tsx`, `admin/index.tsx`, `admin/reports.tsx`, `admin/report-detail.tsx`, `admin/user.tsx`
-- [ ] Tests: `tests/unit/crest.test.ts`; `tests/integration/loans.test.ts`, `crest.test.ts`, `tales.test.ts`, `privacy.test.ts`, `admin.test.ts`, `digest.test.ts`; `tests/e2e/engagement.spec.ts`, `admin.spec.ts`, `privacy.spec.ts`
+- [ ] Tests: `tests/unit/crest.test.ts`; `tests/integration/loans.test.ts`, `crest.test.ts`, `tales.test.ts`, `privacy.test.ts` (including the digest), `admin.test.ts`; `tests/e2e/engagement.spec.ts`, `admin.spec.ts`, `privacy.spec.ts`
 
 **Acceptance criteria**
 1. E2E-05, E2E-06, E2E-07, E2E-08 (admin part) and E2E-09 pass.
@@ -3698,5 +3695,4 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0.6 | 2026-12-18 | Found at M4, founder-approved: §4.7.9 adds `GET /api/v1/wanted/:wantedId` (owner only, active or fulfilled entries, read-only like the list), so `/wanted/:wantedId` loads one entry and a link to a fulfilled entry no longer shows "not found". |
 | 1.0.7 | 2026-12-18 | M4 approved by the founder, with these amendments found at M4: E-6.3 the seller learns of a withdrawn offer from a system message in the conversation (§13.5 has no `offer_withdrawn` type); §4.7.12 the trade-cancel `note` is validated but not stored (no column in v1); §4.8 the morning job handles at most 25 trade actions per run to stay inside the Free plan limits; §9 M4 the `wanted.match` and `push.send` handlers live in services, dispatched by the queue consumer, instead of separate `jobs/` files. |
 | 1.0.8 | 2026-12-19 | Tale reports (founder decision at M5): the `reports` table also accepts target `tale` (target ID = work ID) with the Tale-only reasons `inaccurate` and `spoiler` (§4.4 enums and DDL, migration `0002_tale_reports.sql`); FR-SAFE-01, FR-TALE-03 and FR-ADMIN-02 say how Tale reports are made and that **Remove content** clears the Tale for rewriting; §4.7.6 the report endpoint accepts a repeat while the member's report is open. |
-| 1.0.9 | 2026-12-19 | M5 amendments, for founder approval with M5: §6.11.6 the "account deleted" email is sent within `DELETE /me` (the address is replaced in the same request, so a queued job couldn't find it), and `email.send` carries only the digest (§4.8); all of the member's copies become `removed` at deletion, not only listed ones, so none stays `lent` after its loans close; the once-a-day digest guard uses the `daily_counters` key `digest_sent:<userId>` (§4.4.5); FR-ADMIN-02 spells out what **Remove content** does for each target; §7.6 the `ops_budget_warning` check runs in the 15-minute cron, once per budget a day, because the 07:30 UTC maintenance run could only see a day that had barely started. |
-
+| 1.0.9 | 2026-12-19 | M5 amendments, approved by the founder with M5 on 2026-12-19: §6.11.6 the "account deleted" email is sent within `DELETE /me` (the address is replaced in the same request, so a queued job couldn't find it), and `email.send` carries only the digest (§4.8); all of the member's copies become `removed` at deletion, not only listed ones, so none stays `lent` after its loans close; the once-a-day digest guard uses the `daily_counters` key `digest_sent:<userId>` (§4.4.5); FR-ADMIN-02 spells out what **Remove content** does for each target; §7.6 the `ops_budget_warning` check runs in the 15-minute cron, once per budget a day, because the 07:30 UTC maintenance run could only see a day that had barely started. The `crest.*`, `email.send` and `account.purge` handlers live in services, dispatched by `jobs/consumer.ts` (§3.6 tree, §9 M5 files), and the digest tests are part of `privacy.test.ts`. |
