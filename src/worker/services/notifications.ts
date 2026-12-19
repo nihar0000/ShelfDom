@@ -4,15 +4,17 @@
  * current work titles and handles, so they never carry another member's free
  * text (the one exception, `account_warning`, is moderator-written).
  */
-import { and, count, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDisplayDate, toIso } from "../../shared/dates.ts";
 import { formatDistance } from "../../shared/geo/fsa.ts";
 import { newId } from "../../shared/ids.ts";
 import { formatCents } from "../../shared/money.ts";
 import type { Notification } from "../../shared/schemas/notifications.ts";
+import { runBatch } from "../db/batch.ts";
 import type { Db } from "../db/client.ts";
 import { type NotifyPrefs, notifications, users, works } from "../db/schema.ts";
+import { inList } from "../db/sql.ts";
 import type { JobMessage } from "../jobs/messages.ts";
 import { decodeCursor, type Page, toPage } from "../lib/pagination.ts";
 
@@ -72,9 +74,9 @@ export const PUSH_CATEGORY: Record<NotificationType, PushCategory | null> = {
 
 /** What a notification row may hold: IDs, amounts and dates (§4.4.5). */
 export interface NotificationData {
-  workId?: string;
+  workId?: string | undefined;
   /** The member whose handle appears in the text. */
-  actorId?: string;
+  actorId?: string | undefined;
   offerId?: string;
   tradeId?: string;
   conversationId?: string;
@@ -121,6 +123,48 @@ export function notificationStatements(db: Db, items: readonly NewNotification[]
   return { statements, pushes };
 }
 
+/**
+ * One notification that is inserted only if `guard` holds when the batch runs.
+ * Used inside atomic batches whose earlier statements may have done nothing
+ * (for example a lost race to accept an offer).
+ */
+export function guardedNotificationStatement(
+  db: Db,
+  item: NewNotification,
+  guard: SQL,
+  now: number,
+) {
+  const id = newId("ntf", now);
+  const statement = db.run(
+    sql`INSERT INTO notifications (id, user_id, type, data, created_at) SELECT ${id}, ${item.userId}, ${item.type}, ${JSON.stringify(item.data)}, ${now} WHERE ${guard}`,
+  );
+  const push: JobMessage | null =
+    item.push && PUSH_CATEGORY[item.type] !== null
+      ? { type: "push.send", v: 1, userId: item.userId, notificationId: id }
+      : null;
+  return { statement, id, push };
+}
+
+/** Pushes for the guarded notifications that were actually inserted. */
+export async function pushesForInserted(
+  db: Db,
+  candidates: readonly { id: string; push: JobMessage | null }[],
+): Promise<JobMessage[]> {
+  const wanted = candidates.filter((c) => c.push !== null);
+  if (wanted.length === 0) return [];
+  const rows = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      inList(
+        notifications.id,
+        wanted.map((c) => c.id),
+      ),
+    );
+  const inserted = new Set(rows.map((row) => row.id));
+  return wanted.flatMap((c) => (c.push && inserted.has(c.id) ? [c.push] : []));
+}
+
 /** Queue jobs in chunks of 100 (the `sendBatch` limit). Failures are logged by callers. */
 export async function queueJobs(
   jobs: Queue<JobMessage>,
@@ -140,8 +184,7 @@ export async function notify(
 ): Promise<void> {
   if (items.length === 0) return;
   const { statements, pushes } = notificationStatements(db, items, now);
-  const [first, ...rest] = statements;
-  if (first) await db.batch([first, ...rest]);
+  await runBatch(db, statements);
   await queueJobs(jobs, pushes);
 }
 

@@ -21,14 +21,17 @@ import { session } from "./middleware/session.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { bookRoutes } from "./routes/books.ts";
 import { configRoutes } from "./routes/config.ts";
+import { conversationRoutes } from "./routes/conversations.ts";
 import { geoRoutes } from "./routes/geo.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { libraryRoutes } from "./routes/library.ts";
 import { listingRoutes } from "./routes/listings.ts";
 import { meRoutes } from "./routes/me.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
+import { offerRoutes } from "./routes/offers.ts";
 import { pushRoutes } from "./routes/push.ts";
 import { scanRoutes } from "./routes/scans.ts";
+import { tradeRoutes } from "./routes/trades.ts";
 import { wantedRoutes } from "./routes/wanted.ts";
 
 export function createApp(options: RequestContextOptions = {}) {
@@ -64,6 +67,9 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", wantedRoutes);
   app.route("/api/v1", notificationRoutes);
   app.route("/api/v1", pushRoutes);
+  app.route("/api/v1", offerRoutes);
+  app.route("/api/v1", tradeRoutes);
+  app.route("/api/v1", conversationRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

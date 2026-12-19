@@ -4,7 +4,12 @@ import { markReadSchema, notificationListQuerySchema } from "../../shared/schema
 import type { AppEnv } from "../env.ts";
 import { validate } from "../lib/validate.ts";
 import { authOf, requireRole } from "../middleware/require-role.ts";
-import { listNotifications, markNotificationsRead } from "../services/notifications.ts";
+import { unreadConversationCount } from "../services/messaging.ts";
+import {
+  listNotifications,
+  markNotificationsRead,
+  unreadNotificationCount,
+} from "../services/notifications.ts";
 
 export const notificationRoutes = new Hono<AppEnv>()
   .use("/notifications", requireRole("member"))
@@ -19,6 +24,15 @@ export const notificationRoutes = new Hono<AppEnv>()
       ),
     ),
   )
+  .get("/notifications/unread-count", async (c) => {
+    const db = c.get("db");
+    const userId = authOf(c.get("auth")).user.id;
+    const [notifications, messages] = await Promise.all([
+      unreadNotificationCount(db, userId),
+      unreadConversationCount(db, userId),
+    ]);
+    return c.json({ notifications, messages });
+  })
   .post("/notifications/read", validate("json", markReadSchema), async (c) => {
     await markNotificationsRead(
       c.get("db"),

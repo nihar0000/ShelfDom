@@ -30,6 +30,7 @@ export const env = {
     RL_AUTH: fixedWindowLimiter(5),
     RL_READ: fixedWindowLimiter(120),
     RL_WRITE: fixedWindowLimiter(30),
+    RL_MESSAGE: fixedWindowLimiter(20),
     RL_SCAN: fixedWindowLimiter(3),
     GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
     GOOGLE_CLIENT_SECRET: "test-google-secret",

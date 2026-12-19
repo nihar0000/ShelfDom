@@ -30,6 +30,8 @@ export interface Bindings {
   RL_AUTH: RateLimit;
   RL_READ: RateLimit;
   RL_WRITE: RateLimit;
+  /** §6.6 RL_MESSAGE: 20 messages or new conversations per member per minute. */
+  RL_MESSAGE: RateLimit;
   /** §6.6 RL_SCAN: 3 shelf uploads per member per minute. */
   RL_SCAN: RateLimit;
   /** §4.8 job queue producer (`shelfdom-jobs`). */

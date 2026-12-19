@@ -19,8 +19,9 @@ import type {
   PatchCopyInput,
 } from "../../shared/schemas/library.ts";
 import { normalizeForMatch } from "../../shared/text.ts";
+import { runBatch } from "../db/batch.ts";
 import type { Db } from "../db/client.ts";
-import { copies, editions, offers, type UserRow, users, works } from "../db/schema.ts";
+import { copies, editions, type UserRow, users, works } from "../db/schema.ts";
 import type { AppConfig } from "../env.ts";
 import type { JobMessage } from "../jobs/messages.ts";
 import { AppError } from "../lib/app-error.ts";
@@ -33,6 +34,8 @@ import {
   toWorkDto,
   type WorkRow,
 } from "./catalog/works-repo.ts";
+import { closeOffersStatements, openOffersForCopy } from "./marketplace/offers.ts";
+import { queueJobs } from "./notifications.ts";
 
 export type CopyRow = typeof copies.$inferSelect;
 type CoversConfig = Pick<AppConfig, "COVERS_BASE_URL">;
@@ -294,10 +297,12 @@ export async function getCopyDetail(
   config: CoversConfig,
   ownerId: string,
   copyId: string,
+  now: number,
 ): Promise<CopyDetail> {
   const row = await ownedCopy(db, ownerId, copyId);
-  // Offers (M4) and loans (M5) can't be created yet, so both lists are empty.
-  return { ...toCopyDto(config, row), openOffers: [], loanHistory: [] };
+  const openOffers = await openOffersForCopy(db, config, ownerId, row.copy.id, now);
+  // Loans arrive in M5, so the history is empty until then.
+  return { ...toCopyDto(config, row), openOffers, loanHistory: [] };
 }
 
 // ------------------------------------------------------------------- update
@@ -372,6 +377,12 @@ export async function patchCopy(
     .where(eq(copies.id, copy.id))
     .returning();
   if (!updated) throw new AppError("NOT_FOUND");
+  // E-6.6: a listing made private closes its open offers.
+  if (copy.visibility !== "private" && updated.visibility === "private") {
+    const closing = await closeOffersStatements(db, [copy.id], ownerId, now);
+    await runBatch(db, closing.statements);
+    await queueJobs(jobs, closing.pushes);
+  }
   if (widensMatches(copy, updated))
     await jobs.send({ type: "wanted.match", v: 1, copyId: copy.id });
   return toCopyDto(config, { copy: updated, work: current.work, edition });
@@ -382,23 +393,24 @@ export async function patchCopy(
 /** FR-LIB-04: soft-remove, closing open offers with reason `unavailable`. */
 export async function removeCopy(
   db: Db,
+  jobs: Queue<JobMessage>,
   ownerId: string,
   copyId: string,
   now: number,
 ): Promise<void> {
   const { copy } = await ownedCopy(db, ownerId, copyId);
   if (copy.availability === "reserved") throw new AppError("COPY_RESERVED");
-  await db.batch([
+  // E-6.6 and E-6.10: offers on this copy, and swaps offering it, close as unavailable.
+  const closing = await closeOffersStatements(db, [copy.id], ownerId, now);
+  await runBatch(db, [
     db
       .update(copies)
       .set({ availability: "removed", updatedAt: now })
       .where(eq(copies.id, copy.id)),
-    db
-      .update(offers)
-      .set({ status: "declined", declineReason: "unavailable", respondedAt: now, updatedAt: now })
-      .where(and(eq(offers.copyId, copy.id), eq(offers.status, "pending"))),
+    ...closing.statements,
     db.update(users).set({ crestDirty: true }).where(eq(users.id, ownerId)),
   ]);
+  await queueJobs(jobs, closing.pushes);
 }
 
 // ------------------------------------------------------------------- ownership

@@ -1,13 +1,22 @@
 /**
  * Query-plan rule (SPEC.md §4.5, §8.2): hot queries never scan `copies` in full.
- * M3 hot queries: the library list and the ownership check.
+ * M3 hot queries: the library list and the ownership check. M4 adds the
+ * unread counts and message polling.
  */
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { newId } from "../../src/shared/ids.ts";
 import type { LibraryListQuery } from "../../src/shared/schemas/library.ts";
 import { checkOwnership, listLibrary } from "../../src/worker/services/library.ts";
+import {
+  ensureConversation,
+  listMessages,
+  unreadConversationCount,
+} from "../../src/worker/services/messaging.ts";
+import { unreadNotificationCount } from "../../src/worker/services/notifications.ts";
 import { seedWork } from "./catalog-fakes.ts";
-import { db, seedUser } from "./helpers.ts";
+import { db, seedUser, T0 } from "./helpers.ts";
+import { seedCopy } from "./marketplace-helpers.ts";
 
 /** Capture the SQL a service runs, then EXPLAIN QUERY PLAN each statement. */
 async function plansFor(run: () => Promise<unknown>): Promise<string[]> {
@@ -62,4 +71,33 @@ describe("§4.5 query plans", () => {
       }
     });
   }
+
+  it("§4.5 FR-NOTIF-01 the unread notification count uses its partial index", async () => {
+    const user = await seedUser("member");
+    const plans = await plansFor(() => unreadNotificationCount(db, user.id));
+    expect(plans.join(" ")).toContain("idx_notifications_user_unread");
+  });
+
+  it("§4.5 FR-MSG-05 the unread conversation count never scans conversations or messages", async () => {
+    const user = await seedUser("member");
+    const plans = await plansFor(() => unreadConversationCount(db, user.id));
+    const joined = plans.join(" ");
+    expect(joined).toMatch(/idx_conv_(seller|buyer)/);
+    expect(joined).toContain("idx_messages_conv");
+    expect(joined).not.toMatch(/SCAN (conversations|messages)(?! USING)/);
+  });
+
+  it("§4.5 FR-MSG-04 polling for messages after an ID uses idx_messages_conv", async () => {
+    const seller = await seedUser("member");
+    const buyer = await seedUser("member");
+    const workId = await seedWork("Poll Book", "Poll Author");
+    const copy = await seedCopy(seller, workId);
+    const { id } = await ensureConversation(db, copy, buyer.id, T0);
+    const plans = await plansFor(() =>
+      listMessages(db, buyer.id, id, { after: newId("msg", T0), limit: 30 }),
+    );
+    const messagePlan = plans.find((plan) => /messages/.test(plan));
+    expect(messagePlan).toContain("idx_messages_conv");
+    expect(messagePlan).not.toMatch(/USE TEMP B-TREE/);
+  });
 });

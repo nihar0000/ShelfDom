@@ -84,7 +84,13 @@ export const libraryRoutes = new Hono<AppEnv>()
   .get("/library/:copyId", requireRole("member"), validate("param", copyParamSchema), async (c) => {
     const db = c.get("db");
     const { user } = authOf(c.get("auth"));
-    const detail = await getCopyDetail(db, c.get("config"), user.id, c.req.valid("param").copyId);
+    const detail = await getCopyDetail(
+      db,
+      c.get("config"),
+      user.id,
+      c.req.valid("param").copyId,
+      c.get("clock")(),
+    );
     const [withLevel] = await withDemandLevels(db, demandOwner(user), [detail], c.get("clock")());
     return c.json(withLevel ?? detail);
   })
@@ -127,6 +133,7 @@ export const libraryRoutes = new Hono<AppEnv>()
     async (c) => {
       await removeCopy(
         c.get("db"),
+        c.env.JOBS,
         authOf(c.get("auth")).user.id,
         c.req.valid("param").copyId,
         c.get("clock")(),

@@ -1,7 +1,13 @@
 /** Seeding helpers for marketplace integration tests (SPEC.md §8.1). */
 import { newId } from "../../src/shared/ids.ts";
-import { blocks, type copies, copies as copiesTable } from "../../src/worker/db/schema.ts";
-import { db, T0 } from "./helpers.ts";
+import {
+  blocks,
+  type copies,
+  copies as copiesTable,
+  type UserRow,
+} from "../../src/worker/db/schema.ts";
+import { capturingQueue } from "./catalog-fakes.ts";
+import { type CallOptions, db, seedUser, sessionFor, T0, testApp, testClock } from "./helpers.ts";
 
 type CopyInsert = typeof copies.$inferInsert;
 
@@ -44,4 +50,39 @@ export interface ErrorBody {
 
 export async function errorCode(res: Response): Promise<string> {
   return (await res.json<ErrorBody>()).error.code;
+}
+
+/** Members created three days before T0, so the new-account limits don't apply. */
+export const ESTABLISHED = { createdAt: T0 - 3 * 86_400_000 };
+
+export interface Actor {
+  user: UserRow;
+  /** Call the API as this member; unsafe methods get a fresh Idempotency-Key. */
+  req: (path: string, options?: CallOptions) => Promise<Response>;
+}
+
+/** An app with a capturing queue, plus a helper to act as any seeded member. */
+export function marketplaceApp() {
+  const clock = testClock();
+  const { sent, queue } = capturingQueue();
+  const call = testApp(clock, { JOBS: queue });
+  async function actor(overrides: Partial<UserRow> = {}): Promise<Actor> {
+    const user = await seedUser("member", { ...ESTABLISHED, ...overrides });
+    const cookie = await sessionFor(user);
+    return {
+      user,
+      req: (path, options = {}) =>
+        call(path, {
+          cookie,
+          ...options,
+          headers: {
+            ...(options.method && options.method !== "GET"
+              ? { "Idempotency-Key": crypto.randomUUID() }
+              : {}),
+            ...options.headers,
+          },
+        }),
+    };
+  }
+  return { clock, call, sent, queue, actor };
 }

@@ -6,6 +6,7 @@
  */
 import { and, eq, ne } from "drizzle-orm";
 import { fsaDistanceKm } from "../../../shared/geo/fsa.ts";
+import { runBatch } from "../../db/batch.ts";
 import type { Db } from "../../db/client.ts";
 import { copies, users, wantedItems, wantedNotifications } from "../../db/schema.ts";
 import type { JobMessage } from "../../jobs/messages.ts";
@@ -135,8 +136,7 @@ export async function runWantedMatch(
       .values({ wantedId: entry.id, copyId: copy.id, notified: true, createdAt: now })
       .onConflictDoNothing(),
   );
-  const [first, ...rest] = [...records, ...statements];
-  if (first) await db.batch([first, ...rest]);
+  await runBatch(db, [...records, ...statements]);
   const more = fresh.length > batch.length;
   await queueJobs(jobs, [
     ...pushes,
@@ -154,12 +154,13 @@ export async function recordSeenMatches(
   pairs: readonly { wantedId: string; copyId: string }[],
   now: number,
 ): Promise<void> {
-  if (pairs.length === 0) return;
-  const [first, ...rest] = pairs.map((pair) =>
-    db
-      .insert(wantedNotifications)
-      .values({ ...pair, notified: false, createdAt: now })
-      .onConflictDoNothing(),
+  await runBatch(
+    db,
+    pairs.map((pair) =>
+      db
+        .insert(wantedNotifications)
+        .values({ ...pair, notified: false, createdAt: now })
+        .onConflictDoNothing(),
+    ),
   );
-  if (first) await db.batch([first, ...rest]);
 }
