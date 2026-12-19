@@ -238,6 +238,43 @@ describe("wanted entries", () => {
     expect((await want({ workId })).status).toBe(201);
   });
 
+  it("§4.7.9 GET /wanted/:id returns the owner's entry, active or fulfilled, with its matches", async () => {
+    const { call, cookie, want } = await setup();
+    const workId = await seedWork("Single Entry", "A");
+    await seedCopy(await seedUser("member", { fsa: "M5J" }), workId);
+    const item = await (await want({ workId })).json<WantedItem>();
+    const res = await call(`/api/v1/wanted/${item.id}`, { cookie });
+    expect(res.status).toBe(200);
+    expect(await res.json<WantedItem>()).toMatchObject({
+      id: item.id,
+      status: "active",
+      matchCount: 1,
+    });
+
+    await db.update(wantedItems).set({ status: "fulfilled" }).where(eq(wantedItems.id, item.id));
+    const fulfilled = await call(`/api/v1/wanted/${item.id}`, { cookie });
+    expect(fulfilled.status).toBe(200);
+    expect(await fulfilled.json<WantedItem>()).toMatchObject({
+      status: "fulfilled",
+      matchCount: 0,
+    });
+  });
+
+  it("§4.7.9 GET /wanted/:id is NOT_FOUND for removed entries and other members", async () => {
+    const { call, cookie, want } = await setup();
+    const item = await (
+      await want({ workId: await seedWork("Gone Soon", "A") })
+    ).json<WantedItem>();
+    const other = await sessionFor(await seedUser("member"));
+    const stranger = await call(`/api/v1/wanted/${item.id}`, { cookie: other });
+    expect(stranger.status).toBe(404);
+    expect(await errorCode(stranger)).toBe("NOT_FOUND");
+    expect((await call(`/api/v1/wanted/${item.id}`, { method: "DELETE", cookie })).status).toBe(
+      204,
+    );
+    expect((await call(`/api/v1/wanted/${item.id}`, { cookie })).status).toBe(404);
+  });
+
   it("§4.6 other members' entries are NOT_FOUND", async () => {
     const { call, want } = await setup();
     const item = await (await want({ workId: await seedWork("Mine", "A") })).json<WantedItem>();

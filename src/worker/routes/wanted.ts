@@ -13,6 +13,7 @@ import { validate } from "../lib/validate.ts";
 import { authOf, requireRole } from "../middleware/require-role.ts";
 import {
   createWanted,
+  getWanted,
   listWanted,
   patchWanted,
   removeWanted,
@@ -44,6 +45,16 @@ export const wantedRoutes = new Hono<AppEnv>()
         c.get("clock")(),
       ),
       201,
+    ),
+  )
+  .get("/wanted/:wantedId", validate("param", wantedParamSchema), async (c) =>
+    c.json(
+      await getWanted(
+        c.get("db"),
+        c.get("config"),
+        authOf(c.get("auth")).user,
+        c.req.valid("param").wantedId,
+      ),
     ),
   )
   .patch(

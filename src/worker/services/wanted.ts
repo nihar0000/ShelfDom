@@ -241,6 +241,20 @@ export async function listWanted(
   );
 }
 
+/** `GET /wanted/:id`: one owned entry, active or fulfilled; read-only like the list. */
+export async function getWanted(
+  db: Db,
+  config: CoversConfig,
+  user: UserRow,
+  wantedId: string,
+): Promise<WantedItem> {
+  const entry = await ownedEntry(db, user.id, wantedId);
+  const work = await getWorkRow(db, entry.workId);
+  if (!work) throw new AppError("NOT_FOUND");
+  const matches = entry.status === "active" ? await currentMatches(db, user, [entry]) : new Map();
+  return toWantedDto(config, entry, work, matches.get(entry.id)?.length ?? 0);
+}
+
 /** The member's active entry for a work (book page `myWanted`). */
 export async function myWantedFor(
   db: Db,

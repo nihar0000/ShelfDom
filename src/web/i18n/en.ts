@@ -641,6 +641,7 @@ export const en = {
     matchesHeading: "Copies nearby",
     noMatches: "No copies nearby yet. We'll let you know when one appears.",
     matchCount: "{count} nearby",
+    fulfilled: "You found this book. It's no longer on your wanted list.",
     edit: "Edit",
     limit: "You've reached {max} wanted books.",
     within: "Within {km} km",

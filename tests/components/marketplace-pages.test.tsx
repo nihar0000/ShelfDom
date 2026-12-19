@@ -446,3 +446,43 @@ describe("§2.1 /u/:handle", () => {
     expect(api.find("POST", "/blocks")[0]?.body).toEqual({ handle: SELLER.handle });
   });
 });
+
+describe("§2.1 /wanted/:wantedId", () => {
+  const ENTRY = {
+    id: "wnt_01JEXAMPLE0000000000000001",
+    work: WORK,
+    maxPriceCents: null,
+    radiusKm: 25,
+    note: null,
+    alertMode: "instant",
+    matchCount: 0,
+    createdAt: "2026-12-10T00:00:00.000Z",
+  };
+
+  it("§4.7.9 FR-WANT-06 an active entry shows its settings and nearby copies", async () => {
+    member((call) =>
+      call.path === `/wanted/${ENTRY.id}`
+        ? { body: { ...ENTRY, status: "active", matchCount: 1 } }
+        : call.path.startsWith(`/wanted/${ENTRY.id}/matches`)
+          ? page([LISTING])
+          : undefined,
+    );
+    renderRoute(`/wanted/${ENTRY.id}`);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Dune" }, WAIT),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Dune.*\$12\.00/s }, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(await axe(screen.getByRole("main"))).toHaveNoViolations();
+  });
+
+  it("§4.7.9 a fulfilled entry still opens, without editing or matches", async () => {
+    const api = member((call) =>
+      call.path === `/wanted/${ENTRY.id}` ? { body: { ...ENTRY, status: "fulfilled" } } : undefined,
+    );
+    renderRoute(`/wanted/${ENTRY.id}`);
+    expect(await screen.findByText(/You found this book/, {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(api.calls.some((c) => c.path.includes("/matches"))).toBe(false);
+  });
+});

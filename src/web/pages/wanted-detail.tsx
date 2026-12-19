@@ -1,7 +1,6 @@
 /**
  * `/wanted/:wantedId` (SPEC.md §2.1, FR-WANT-02 to 04): an entry's settings
- * and the nearby copies that match it. The spec has no single-entry GET, so the
- * entry comes from the (at most 50 item) list.
+ * and the nearby copies that match it. Fulfilled entries open too (§4.7.9).
  */
 
 import { useState } from "react";
@@ -19,27 +18,31 @@ import { usePageTitle } from "../hooks/use-page-title.ts";
 import {
   usePatchWanted,
   useRemoveWanted,
-  useWantedList,
+  useWanted,
   useWantedMatches,
 } from "../hooks/use-wanted.ts";
 import { t } from "../i18n/t.ts";
+import { isApiError } from "../lib/api.ts";
 import { byline, formatPrice } from "../lib/format.ts";
 
 export function WantedDetailPage() {
   const { wantedId = "" } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const list = useWantedList();
-  const matches = useWantedMatches(wantedId);
+  const wanted = useWanted(wantedId);
+  const active = wanted.data?.status === "active";
+  const matches = useWantedMatches(wantedId, active);
   const patch = usePatchWanted(wantedId);
   const remove = useRemoveWanted();
   const [editing, setEditing] = useState(false);
-  const item = list.data?.items.find((entry) => entry.id === wantedId);
+  const item = wanted.data;
   usePageTitle(item?.work.title ?? t("wanted.title"));
 
-  if (list.isPending) return <ListSkeleton />;
-  if (list.isError) {
-    return <QueryError headingLevel="h1" error={list.error} onRetry={() => void list.refetch()} />;
+  if (wanted.isPending) return <ListSkeleton />;
+  if (wanted.isError && !isApiError(wanted.error, "NOT_FOUND")) {
+    return (
+      <QueryError headingLevel="h1" error={wanted.error} onRetry={() => void wanted.refetch()} />
+    );
   }
   if (!item) {
     return (
@@ -72,88 +75,93 @@ export function WantedDetailPage() {
           {item.work.authors.length > 0 ? (
             <p className="text-ink-muted">{byline(item.work.authors)}</p>
           ) : null}
-          <Card className="flex flex-col gap-3 p-4">
-            {editing ? (
-              <WantedForm
-                initial={item}
-                submitLabel={t("wanted.save")}
-                pending={patch.isPending}
-                error={patch.error}
-                onCancel={() => setEditing(false)}
-                onSubmit={(values) =>
-                  patch.mutate(values, {
-                    onSuccess: () => {
-                      toast({ title: t("settings.saved"), tone: "success" });
-                      setEditing(false);
-                    },
-                  })
-                }
-              />
-            ) : (
-              <>
-                <p>
-                  {item.maxPriceCents === null
-                    ? t("wanted.anyPrice")
-                    : t("wanted.upTo", { price: formatPrice(item.maxPriceCents) })}
-                  {" · "}
-                  {t("wanted.within", { km: item.radiusKm })}
-                </p>
-                {item.note ? (
-                  <p className="whitespace-pre-line text-ink-muted">{item.note}</p>
-                ) : null}
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="secondary" onClick={() => setEditing(true)}>
-                    {t("wanted.edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    loading={remove.isPending}
-                    loadingText={t("common.saving")}
-                    onClick={() =>
-                      remove.mutate(wantedId, {
-                        onSuccess: () => {
-                          toast({ title: t("wanted.removed"), tone: "success" });
-                          void navigate("/wanted");
-                        },
-                      })
-                    }
-                  >
-                    {t("wanted.remove")}
-                  </Button>
-                </div>
-              </>
-            )}
-          </Card>
+          {active ? null : <p role="status">{t("wanted.fulfilled")}</p>}
+          {active ? (
+            <Card className="flex flex-col gap-3 p-4">
+              {editing ? (
+                <WantedForm
+                  initial={item}
+                  submitLabel={t("wanted.save")}
+                  pending={patch.isPending}
+                  error={patch.error}
+                  onCancel={() => setEditing(false)}
+                  onSubmit={(values) =>
+                    patch.mutate(values, {
+                      onSuccess: () => {
+                        toast({ title: t("settings.saved"), tone: "success" });
+                        setEditing(false);
+                      },
+                    })
+                  }
+                />
+              ) : (
+                <>
+                  <p>
+                    {item.maxPriceCents === null
+                      ? t("wanted.anyPrice")
+                      : t("wanted.upTo", { price: formatPrice(item.maxPriceCents) })}
+                    {" · "}
+                    {t("wanted.within", { km: item.radiusKm })}
+                  </p>
+                  {item.note ? (
+                    <p className="whitespace-pre-line text-ink-muted">{item.note}</p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-3">
+                    <Button variant="secondary" onClick={() => setEditing(true)}>
+                      {t("wanted.edit")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      loading={remove.isPending}
+                      loadingText={t("common.saving")}
+                      onClick={() =>
+                        remove.mutate(wantedId, {
+                          onSuccess: () => {
+                            toast({ title: t("wanted.removed"), tone: "success" });
+                            void navigate("/wanted");
+                          },
+                        })
+                      }
+                    >
+                      {t("wanted.remove")}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </Card>
+          ) : null}
         </div>
       </div>
 
-      <section aria-labelledby="matches-heading" className="mt-8 flex flex-col gap-3">
-        <h2 id="matches-heading" className="font-display text-xl">
-          {t("wanted.matchesHeading")}
-        </h2>
-        {matches.isPending ? (
-          <ListSkeleton grid rows={4} />
-        ) : matches.isError ? (
-          <QueryError error={matches.error} onRetry={() => void matches.refetch()} />
-        ) : found.length === 0 ? (
-          <p>{t("wanted.noMatches")}</p>
-        ) : (
-          <>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {found.map((listing) => (
-                <ListingCard key={listing.copyId} listing={listing} />
-              ))}
-            </ul>
-            <PaginationSentinel
-              hasMore={matches.hasNextPage}
-              loading={matches.isFetchingNextPage}
-              onLoadMore={() => void matches.fetchNextPage()}
-              loadMoreLabel={t("wanted.loadMore")}
-              loadingLabel={t("wanted.loadingMore")}
-            />
-          </>
-        )}
-      </section>
+      {active ? (
+        <section aria-labelledby="matches-heading" className="mt-8 flex flex-col gap-3">
+          <h2 id="matches-heading" className="font-display text-xl">
+            {t("wanted.matchesHeading")}
+          </h2>
+          {matches.isPending ? (
+            <ListSkeleton grid rows={4} />
+          ) : matches.isError ? (
+            <QueryError error={matches.error} onRetry={() => void matches.refetch()} />
+          ) : found.length === 0 ? (
+            <p>{t("wanted.noMatches")}</p>
+          ) : (
+            <>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {found.map((listing) => (
+                  <ListingCard key={listing.copyId} listing={listing} />
+                ))}
+              </ul>
+              <PaginationSentinel
+                hasMore={matches.hasNextPage}
+                loading={matches.isFetchingNextPage}
+                onLoadMore={() => void matches.fetchNextPage()}
+                loadMoreLabel={t("wanted.loadMore")}
+                loadingLabel={t("wanted.loadingMore")}
+              />
+            </>
+          )}
+        </section>
+      ) : null}
     </>
   );
 }

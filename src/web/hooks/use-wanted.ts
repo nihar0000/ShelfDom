@@ -19,6 +19,7 @@ const matchPageSchema = z.object({
 export const wantedKeys = {
   all: ["wanted"] as const,
   list: ["wanted", "list"] as const,
+  detail: (id: string) => ["wanted", "detail", id] as const,
   matches: (id: string) => ["wanted", "matches", id] as const,
 };
 
@@ -30,8 +31,17 @@ export function useWantedList() {
   });
 }
 
-export function useWantedMatches(id: string) {
+export function useWanted(id: string) {
+  return useQuery({
+    queryKey: wantedKeys.detail(id),
+    queryFn: ({ signal }) => api(`/wanted/${id}`, { schema: wantedItemSchema, signal }),
+    retry: false,
+  });
+}
+
+export function useWantedMatches(id: string, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: wantedKeys.matches(id),
     queryFn: ({ pageParam, signal }) =>
       api(`/wanted/${id}/matches?limit=20${pageParam ? `&cursor=${pageParam}` : ""}`, {
