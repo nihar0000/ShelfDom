@@ -1,12 +1,12 @@
 /**
  * `/library/:copyId` (SPEC.md FR-LIB-02 to FR-LIB-04, FR-LIB-06, FR-LIB-09):
  * cover, details, location, status, demand, offers and lending panels, with
- * edit and remove actions. Demand (M4), offers (M4) and lending (M5) show their
- * empty states until those features exist.
+ * edit and remove actions. Lending (M5) shows its empty state until loans exist.
  */
 import { MapPin, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import { z } from "zod";
 import { PRICE_MAX_CENTS } from "../../shared/constants.ts";
 import { formatDisplayDate } from "../../shared/dates.ts";
 import {
@@ -17,9 +17,14 @@ import {
 } from "../../shared/enums.ts";
 import { centsToInputValue, parseDollarsToCents } from "../../shared/money.ts";
 import type { Copy, PatchCopyInput } from "../../shared/schemas/library.ts";
+import type { Me } from "../../shared/schemas/me.ts";
+import { offerSchema } from "../../shared/schemas/offers.ts";
 import { BookCover } from "../components/domain/book-cover.tsx";
 import { ConditionBadge } from "../components/domain/condition-badge.tsx";
+import { DemandMeter } from "../components/domain/demand-meter.tsx";
+import { OfferCard } from "../components/domain/offer-card.tsx";
 import { PriceTag } from "../components/domain/price-tag.tsx";
+import { requestPushPrompt } from "../components/domain/push-prompt.tsx";
 import { PageHeader } from "../components/layout/page-header.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
@@ -34,7 +39,7 @@ import { Skeleton } from "../components/ui/skeleton.tsx";
 import { Switch } from "../components/ui/switch.tsx";
 import { Textarea } from "../components/ui/textarea.tsx";
 import { useToast } from "../components/ui/toast.tsx";
-import { useCopy, usePatchCopy, useRemoveCopy } from "../hooks/use-library.ts";
+import { useCopy, useCopyDemand, usePatchCopy, useRemoveCopy } from "../hooks/use-library.ts";
 import { usePageTitle } from "../hooks/use-page-title.ts";
 import { t } from "../i18n/t.ts";
 import { isApiError } from "../lib/api.ts";
@@ -88,6 +93,8 @@ function EditCopyDialog({ copy, onClose }: { copy: Copy; onClose: () => void }) 
       onSuccess: () => {
         toast({ title: t("copy.saved"), tone: "success" });
         onClose();
+        // FR-NOTIF-02: offer push after a listing.
+        if (body.visibility && body.visibility !== "private") requestPushPrompt();
       },
       onError: (error) => {
         if (isApiError(error, "CONDITION_REQUIRED")) setErrors({ condition: error.message });
@@ -240,8 +247,46 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+/** FR-DEM-01: counts only, never who (FR-DEM-04). */
+function DemandPanel({ copyId }: { copyId: string }) {
+  const demand = useCopyDemand(copyId);
+  if (demand.isPending) return <Skeleton variant="text" lines={2} />;
+  if (demand.isError) return <p className="text-ink-muted">{t("home.sectionError")}</p>;
+  const d = demand.data;
+  return (
+    <>
+      <DemandMeter level={d.level} wantedNearby={d.wantedNearby} />
+      {d.level === "quiet" ? (
+        <p className="text-ink-muted text-sm">{t("demand.quietBody")}</p>
+      ) : null}
+      <p className="text-ink-muted text-sm">
+        {t("demand.signals", { views: d.views7d, saves: d.saves, offers: d.offersOpen })}
+      </p>
+      {d.wantedCanada > 0 ? (
+        <p className="text-ink-muted text-sm">{t("demand.canada", { count: d.wantedCanada })}</p>
+      ) : null}
+    </>
+  );
+}
+
+const openOffersSchema = z.array(offerSchema);
+
+function OffersPanel({ offers, me }: { offers: unknown[]; me: string }) {
+  const parsed = openOffersSchema.safeParse(offers);
+  const items = parsed.success ? parsed.data : [];
+  if (items.length === 0) return <p className="text-ink-muted">{t("copy.noOffers")}</p>;
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map((offer) => (
+        <OfferCard key={offer.id} offer={offer} me={me} link />
+      ))}
+    </ul>
+  );
+}
+
 export function CopyDetailPage() {
   const { copyId = "" } = useParams();
+  const user = useOutletContext<Me>();
   const copy = useCopy(copyId);
   const [dialog, setDialog] = useState<"edit" | "remove" | null>(null);
   usePageTitle(copy.data?.work.title ?? t("library.title"));
@@ -354,10 +399,10 @@ export function CopyDetailPage() {
       </div>
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <Panel title={t("copy.demandHeading")}>
-          <p className="text-ink-muted">{t("copy.demandQuiet")}</p>
+          <DemandPanel copyId={data.id} />
         </Panel>
         <Panel title={t("copy.offersHeading")}>
-          <p className="text-ink-muted">{t("copy.noOffers")}</p>
+          <OffersPanel offers={data.openOffers} me={user.id} />
         </Panel>
         <Panel title={t("copy.lendingHeading")}>
           <p className="text-ink-muted">{t("copy.notLent")}</p>

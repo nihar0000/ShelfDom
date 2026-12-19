@@ -9,6 +9,7 @@ import { bookDetailSchema } from "../../shared/schemas/library.ts";
 import { api } from "../lib/api.ts";
 
 export const bookKeys = {
+  all: ["books"] as const,
   search: (q: string) => ["books", "search", q] as const,
   isbn: (isbn: string) => ["books", "isbn", isbn] as const,
   detail: (workId: string) => ["books", "detail", workId] as const,

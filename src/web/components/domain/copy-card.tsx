@@ -1,6 +1,7 @@
-/** Library card (SPEC.md §5.5, FR-LIB-01) in grid or list layout. */
+/** Library card (SPEC.md §5.5, FR-LIB-01, FR-DEM-05) in grid or list layout. */
 import { MapPin } from "lucide-react";
 import { Link } from "react-router";
+import { showsDemandBadge } from "../../../shared/demand.ts";
 import type { Copy } from "../../../shared/schemas/library.ts";
 import { t } from "../../i18n/t.ts";
 import { cn } from "../../lib/cn.ts";
@@ -15,6 +16,9 @@ export function CopyCard({ copy, layout }: { copy: Copy; layout: "grid" | "list"
     <div className="flex flex-wrap gap-1.5">
       {copy.visibility !== "private" ? (
         <Badge tone="primary">{visibilityLabel(copy.visibility)}</Badge>
+      ) : null}
+      {showsDemandBadge(copy.demandLevel) && copy.demandLevel ? (
+        <Badge tone="success">{t(`demand.${copy.demandLevel}`)}</Badge>
       ) : null}
       {copy.availability !== "available" ? (
         <Badge tone="warning">{t(`availability.${copy.availability}`)}</Badge>

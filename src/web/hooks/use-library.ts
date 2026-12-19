@@ -12,6 +12,7 @@ import {
   libraryCheckResponseSchema,
   type PatchCopyInput,
 } from "../../shared/schemas/library.ts";
+import { demandSignalsSchema, wantedFromShelfSchema } from "../../shared/schemas/listings.ts";
 import { api } from "../lib/api.ts";
 
 const libraryPageSchema = z.object({
@@ -31,6 +32,8 @@ export const libraryKeys = {
   list: (filters: LibraryFilters) => ["library", "list", filters] as const,
   copy: (copyId: string) => ["library", "copy", copyId] as const,
   check: (target: string) => ["library", "check", target] as const,
+  demand: (copyId: string) => ["library", "demand", copyId] as const,
+  wantedFromShelf: ["library", "wanted-from-shelf"] as const,
 };
 
 /** FR-LIB-01: 30 per page with infinite scroll. */
@@ -94,5 +97,23 @@ export function useRemoveCopy(copyId: string) {
   return useMutation({
     mutationFn: () => api(`/library/${copyId}`, { method: "DELETE" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
+  });
+}
+
+/** FR-DEM-01: demand signals for one of my copies. */
+export function useCopyDemand(copyId: string) {
+  return useQuery({
+    queryKey: libraryKeys.demand(copyId),
+    queryFn: ({ signal }) =>
+      api(`/library/${copyId}/demand`, { schema: demandSignalsSchema, signal }),
+  });
+}
+
+/** FR-DEM-03: my available copies that nearby readers want. */
+export function useWantedFromShelf() {
+  return useQuery({
+    queryKey: libraryKeys.wantedFromShelf,
+    queryFn: ({ signal }) =>
+      api("/library/wanted-from-shelf", { schema: wantedFromShelfSchema, signal }),
   });
 }

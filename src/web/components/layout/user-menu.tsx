@@ -1,4 +1,4 @@
-import { LogOut, Settings } from "lucide-react";
+import { Bookmark, Handshake, LogOut, ScrollText, Settings } from "lucide-react";
 import { Link } from "react-router";
 import type { Me } from "../../../shared/schemas/me.ts";
 import { useSignOut } from "../../hooks/use-session.ts";
@@ -11,7 +11,13 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu.tsx";
 
-/** The header avatar menu (§5.4): settings and sign out. */
+const MARKET_LINKS = [
+  { to: "/offers", key: "nav.offers", icon: Handshake },
+  { to: "/wanted", key: "nav.wanted", icon: ScrollText },
+  { to: "/saved", key: "nav.saved", icon: Bookmark },
+] as const;
+
+/** The header avatar menu (§5.4): marketplace pages, settings and sign out. */
 export function UserMenu({ user }: { user: Me }) {
   const signOut = useSignOut("device");
   return (
@@ -29,6 +35,16 @@ export function UserMenu({ user }: { user: Me }) {
       {user.handle ? (
         <DropdownMenuLabel>{t("avatar.signedInAs", { handle: user.handle })}</DropdownMenuLabel>
       ) : null}
+      {user.status === "active"
+        ? MARKET_LINKS.map(({ to, key, icon: Icon }) => (
+            <DropdownMenuItem key={to} asChild>
+              <Link to={to}>
+                <Icon aria-hidden="true" className="size-4" />
+                {t(key)}
+              </Link>
+            </DropdownMenuItem>
+          ))
+        : null}
       <DropdownMenuItem asChild>
         <Link to="/settings">
           <Settings aria-hidden="true" className="size-4" />

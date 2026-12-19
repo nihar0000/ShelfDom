@@ -5,8 +5,11 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import type { Me } from "../../../shared/schemas/me.ts";
+import { useUnreadCounts } from "../../hooks/use-notifications.ts";
 import { useSession } from "../../hooks/use-session.ts";
 import { t } from "../../i18n/t.ts";
+import { NotificationBell } from "../domain/notification-bell.tsx";
+import { PushPrompt } from "../domain/push-prompt.tsx";
 import { buttonClasses } from "../ui/button.tsx";
 import { EmptyState } from "../ui/empty-state.tsx";
 import { ErrorState } from "../ui/error-state.tsx";
@@ -65,6 +68,27 @@ function SuspendedNotice() {
   );
 }
 
+/** The AppShell with the bell and Messages badge, polled while visible (PERF-08). */
+function MemberShell({ user, children }: { user: Me; children: ReactNode }) {
+  const active = user.status === "active";
+  const unread = useUnreadCounts(active);
+  return (
+    <AppShell
+      search={<GlobalSearch />}
+      headerActions={
+        <>
+          {active ? <NotificationBell unread={unread.data?.notifications ?? 0} /> : null}
+          <UserMenu user={user} />
+        </>
+      }
+      unreadMessages={unread.data?.messages ?? 0}
+    >
+      {children}
+      {active ? <PushPrompt /> : null}
+    </AppShell>
+  );
+}
+
 /**
  * Member pages in the AppShell. Pending users go to onboarding (rule 2);
  * suspended members see a notice unless `allowSuspended` (rule 3).
@@ -78,9 +102,9 @@ export function MemberLayout({ allow = "member" }: { allow?: "member" | "suspend
         }
         const blocked = user.status === "suspended" && allow === "member";
         return (
-          <AppShell search={<GlobalSearch />} headerActions={<UserMenu user={user} />}>
+          <MemberShell user={user}>
             {blocked ? <SuspendedNotice /> : <Outlet context={user} />}
-          </AppShell>
+          </MemberShell>
         );
       }}
     </WithSession>
@@ -103,7 +127,7 @@ export function PendingOnly() {
 }
 
 /**
- * Pages open to everyone (the book page, §2.1): active members see them in the
+ * Pages open to everyone (book, explore, listing and profile pages, §2.1): active members see them in the
  * AppShell, everyone else in the PublicShell.
  */
 export function EveryoneLayout() {
@@ -119,9 +143,9 @@ export function EveryoneLayout() {
   }
   if (user && user.status === "active") {
     return (
-      <AppShell search={<GlobalSearch />} headerActions={<UserMenu user={user} />}>
+      <MemberShell user={user}>
         <Outlet context={user} />
-      </AppShell>
+      </MemberShell>
     );
   }
   return <PublicShell />;

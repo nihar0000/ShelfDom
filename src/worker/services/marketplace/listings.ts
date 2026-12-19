@@ -292,10 +292,6 @@ export async function listingRowsForWorks(
 
 // ------------------------------------------------------------------- detail
 
-/**
- * `GET /listings/:copyId` (FR-LIST-04/05/06). A copy that was listed but no
- * longer is returns `410 LISTING_GONE`; hidden or unknown copies `404`.
- */
 /** A seller's listings, newest first (listing detail, public profile). */
 export function sellerListingRows(db: Db, ownerId: string, limit: number, exceptCopyId?: string) {
   return selectListingRows(db)
@@ -310,6 +306,10 @@ export function sellerListingRows(db: Db, ownerId: string, limit: number, except
     .limit(limit);
 }
 
+/**
+ * `GET /listings/:copyId` (FR-LIST-04/05/06). A copy that was listed but no
+ * longer is returns `410 LISTING_GONE`; hidden or unknown copies `404`.
+ */
 export async function getListing(
   db: Db,
   config: CoversConfig,

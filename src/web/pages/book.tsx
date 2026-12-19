@@ -1,24 +1,83 @@
 /**
  * `/b/:workId/:slug?` (SPEC.md §2.1, §4.7.6, §5.6 book page): cover, details,
- * editions, copies nearby, wanted count and the member's own copies. Listings,
- * the wanted-list button and Tales join this page in M4 and M5; server-side
- * head tags arrive in M6 (§7.5).
+ * editions, copies nearby with their listings (FR-LIST-01), wanted count, the
+ * wanted-list button (FR-WANT-01) and the member's own copies. Tales join this
+ * page in M5; server-side head tags arrive in M6 (§7.5).
  */
-import { MapPin } from "lucide-react";
+import { MapPin, ScrollText } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
+import type { Work } from "../../shared/schemas/books.ts";
+import type { Me } from "../../shared/schemas/me.ts";
 import { AddToShelfButton } from "../components/domain/add-to-shelf-button.tsx";
 import { BookCover } from "../components/domain/book-cover.tsx";
+import { ListingCard } from "../components/domain/listing-card.tsx";
+import { requestPushPrompt } from "../components/domain/push-prompt.tsx";
+import { WantedForm } from "../components/domain/wanted-form.tsx";
 import { PageHeader } from "../components/layout/page-header.tsx";
+import { Button, buttonClasses } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
+import { Dialog, DialogContent } from "../components/ui/dialog.tsx";
 import { EmptyState } from "../components/ui/empty-state.tsx";
 import { ErrorState } from "../components/ui/error-state.tsx";
 import { Skeleton } from "../components/ui/skeleton.tsx";
+import { useToast } from "../components/ui/toast.tsx";
 import { useBook } from "../hooks/use-books.ts";
+import { useWorkListings } from "../hooks/use-listings.ts";
 import { usePageTitle } from "../hooks/use-page-title.ts";
 import { useSession } from "../hooks/use-session.ts";
+import { useCreateWanted } from "../hooks/use-wanted.ts";
 import { t } from "../i18n/t.ts";
 import { isApiError } from "../lib/api.ts";
 import { byline, formatPrice } from "../lib/format.ts";
+
+/** FR-WANT-01: add the book with price, distance and alert settings. */
+function AddWantedButton({ work, member }: { work: Work; member: Me }) {
+  const { toast } = useToast();
+  const create = useCreateWanted();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        icon={<ScrollText className="size-4" />}
+        onClick={() => setOpen(true)}
+      >
+        {t("wanted.add")}
+      </Button>
+      {open ? (
+        <Dialog open onOpenChange={setOpen}>
+          <DialogContent title={t("wanted.add")} description={work.title}>
+            <WantedForm
+              initial={{
+                maxPriceCents: null,
+                radiusKm: member.defaultRadiusKm,
+                alertMode: "instant",
+                note: null,
+              }}
+              submitLabel={t("wanted.add")}
+              pending={create.isPending}
+              error={create.error}
+              onCancel={() => setOpen(false)}
+              onSubmit={({ note, ...values }) =>
+                create.mutate(
+                  { workId: work.id, ...values, ...(note ? { note } : {}) },
+                  {
+                    onSuccess: () => {
+                      toast({ title: t("wanted.added"), tone: "success" });
+                      setOpen(false);
+                      requestPushPrompt();
+                    },
+                  },
+                )
+              }
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
 
 export function BookPage() {
   const { workId = "" } = useParams();
@@ -26,6 +85,8 @@ export function BookPage() {
   const session = useSession();
   const member = session.data?.status === "active" ? session.data : null;
   usePageTitle(book.data?.work.title ?? t("book.description"));
+  const hasNearby = (book.data?.nearby?.listingCount ?? 0) > 0;
+  const listings = useWorkListings(workId, member !== null && hasNearby);
 
   if (book.isPending) {
     return (
@@ -54,7 +115,7 @@ export function BookPage() {
     );
   }
 
-  const { work, editions, nearby, wantedCount, myCopies } = book.data;
+  const { work, editions, nearby, wantedCount, myCopies, myWanted } = book.data;
   return (
     <>
       <div className="flex flex-col gap-6 md:flex-row">
@@ -70,13 +131,24 @@ export function BookPage() {
             </p>
           ) : null}
           {member ? (
-            <div>
+            <div className="flex flex-wrap gap-3">
               <AddToShelfButton
                 work={work}
                 addedVia="search"
                 label={t("book.addToShelf")}
                 size="md"
               />
+              {myWanted ? (
+                <Link
+                  to={`/wanted/${myWanted.id}`}
+                  className={buttonClasses("ghost", "md", "no-underline")}
+                >
+                  <ScrollText aria-hidden="true" className="size-4" />
+                  {t("wanted.onList")}
+                </Link>
+              ) : (
+                <AddWantedButton work={work} member={member} />
+              )}
             </div>
           ) : null}
           {work.description ? (
@@ -118,6 +190,13 @@ export function BookPage() {
                 : ""}
             </p>
           )}
+          {listings.data && listings.data.items.length > 0 ? (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {listings.data.items.map((listing) => (
+                <ListingCard key={listing.copyId} listing={listing} />
+              ))}
+            </ul>
+          ) : null}
           {wantedCount > 0 ? (
             <p className="text-ink-muted text-sm">
               {t("book.wantedCount", { count: wantedCount })}

@@ -148,9 +148,9 @@ export const libraryCheckResponseSchema = z.object({
 export type LibraryCheckResponse = z.infer<typeof libraryCheckResponseSchema>;
 
 /**
- * `GET /library/:copyId`. `openOffers` and `loanHistory` are filled once offers
- * (M4) and loans (M5) can be created; until then no rows can exist, so the
- * shape is an empty list.
+ * `GET /library/:copyId`. `openOffers` holds `Offer` objects; it is parsed with
+ * `offerSchema` where used, because `offers.ts` imports this file. `loanHistory`
+ * stays empty until loans exist (M5).
  */
 export const copyDetailSchema = copySchema.extend({
   openOffers: z.array(z.unknown()),

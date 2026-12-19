@@ -80,14 +80,32 @@ describe("§2.3.6 /library", () => {
 describe("§2.3.7 /library/:copyId", () => {
   const detail = { ...COPY, openOffers: [], loanHistory: [] };
 
-  it("FR-LIB-03 shows the copy with its location and empty panels", async () => {
-    member((call) => (call.path === `/library/${COPY.id}` ? { body: detail } : undefined));
+  const quiet = {
+    wantedNearby: 0,
+    wantedCanada: 0,
+    views7d: 0,
+    saves: 0,
+    offersOpen: 0,
+    level: "quiet",
+  };
+
+  it("FR-LIB-03 FR-DEM-01 shows the copy with its location, demand and empty offers", async () => {
+    member((call) =>
+      call.path === `/library/${COPY.id}`
+        ? { body: detail }
+        : call.path === `/library/${COPY.id}/demand`
+          ? { body: quiet }
+          : undefined,
+    );
     renderRoute(`/library/${COPY.id}`);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Dune" }, WAIT),
     ).toBeInTheDocument();
     expect(screen.getByText("Hall · top row, 1st from left")).toBeInTheDocument();
-    expect(screen.getByText("No one nearby is seeking this yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No one nearby is seeking this yet.", {}, WAIT),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Quiet")).toBeInTheDocument();
     expect(screen.getByText("No offers yet.")).toBeInTheDocument();
     expect(await axe(screen.getByRole("main"))).toHaveNoViolations();
   });

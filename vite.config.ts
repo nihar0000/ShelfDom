@@ -91,6 +91,18 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     environments: {
+      client: {
+        build: {
+          rollupOptions: {
+            // The service worker must live at the root as /sw.js (scope "/", FR-NOTIF-02).
+            input: { index: fromRoot("./src/web/index.html"), sw: fromRoot("./src/web/sw.ts") },
+            output: {
+              entryFileNames: (chunk) =>
+                chunk.name === "sw" ? "sw.js" : "assets/[name]-[hash].js",
+            },
+          },
+        },
+      },
       // Worker source maps are uploaded with the deploy (wrangler `upload_source_maps`).
       shelfdom: { build: { sourcemap: true } },
     },

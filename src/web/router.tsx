@@ -104,6 +104,73 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import("./pages/check.tsx")).CheckPage }),
           },
           {
+            path: "wanted",
+            lazy: async () => ({
+              Component: (await import("./pages/wanted.tsx")).WantedPage,
+            }),
+          },
+          {
+            path: "wanted/:wantedId",
+            lazy: async () => ({
+              Component: (await import("./pages/wanted-detail.tsx")).WantedDetailPage,
+            }),
+          },
+          {
+            path: "offers",
+            lazy: async () => ({
+              Component: (await import("./pages/offers.tsx")).OffersPage,
+            }),
+          },
+          {
+            path: "offers/:offerId",
+            lazy: async () => ({
+              Component: (await import("./pages/offer-detail.tsx")).OfferDetailPage,
+            }),
+          },
+          {
+            path: "trades/:tradeId",
+            lazy: async () => ({
+              Component: (await import("./pages/trade.tsx")).TradePage,
+            }),
+          },
+          {
+            path: "messages",
+            lazy: async () => ({
+              Component: (await import("./pages/messages.tsx")).MessagesPage,
+            }),
+          },
+          {
+            path: "messages/:conversationId",
+            lazy: async () => ({
+              Component: (await import("./pages/conversation.tsx")).ConversationPage,
+            }),
+          },
+          {
+            path: "saved",
+            lazy: async () => ({
+              Component: (await import("./pages/saved.tsx")).SavedPage,
+            }),
+          },
+          {
+            path: "notifications",
+            lazy: async () => ({
+              Component: (await import("./pages/notifications.tsx")).NotificationsPage,
+            }),
+          },
+          {
+            path: "settings/notifications",
+            lazy: async () => ({
+              Component: (await import("./pages/settings/notifications.tsx"))
+                .NotificationSettingsPage,
+            }),
+          },
+          {
+            path: "settings/privacy",
+            lazy: async () => ({
+              Component: (await import("./pages/settings/privacy.tsx")).PrivacySettingsPage,
+            }),
+          },
+          {
             path: "settings/profile",
             lazy: async () => ({
               Component: (await import("./pages/settings/profile.tsx")).ProfileSettingsPage,
@@ -118,9 +185,27 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        // Book pages are public; members see them inside the AppShell (§2.1).
+        // Book, explore, listing and profile pages are public; members see them inside the AppShell (§2.1).
         lazy: async () => ({ Component: (await guards()).EveryoneLayout }),
         children: [
+          {
+            path: "explore",
+            lazy: async () => ({
+              Component: (await import("./pages/explore.tsx")).ExplorePage,
+            }),
+          },
+          {
+            path: "l/:copyId",
+            lazy: async () => ({
+              Component: (await import("./pages/listing.tsx")).ListingPage,
+            }),
+          },
+          {
+            path: "u/:handle",
+            lazy: async () => ({
+              Component: (await import("./pages/profile.tsx")).ProfilePage,
+            }),
+          },
           {
             path: "b/:workId/:slug?",
             lazy: async () => ({ Component: (await import("./pages/book.tsx")).BookPage }),
