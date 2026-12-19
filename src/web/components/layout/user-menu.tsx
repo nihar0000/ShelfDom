@@ -1,4 +1,13 @@
-import { Bookmark, BookUp, Handshake, LogOut, ScrollText, Settings, Shield } from "lucide-react";
+import {
+  Bookmark,
+  BookUp,
+  Gavel,
+  Handshake,
+  LogOut,
+  ScrollText,
+  Settings,
+  Shield,
+} from "lucide-react";
 import { Link } from "react-router";
 import type { Me } from "../../../shared/schemas/me.ts";
 import { useSignOut } from "../../hooks/use-session.ts";
@@ -47,6 +56,14 @@ export function UserMenu({ user }: { user: Me }) {
             </DropdownMenuItem>
           ))
         : null}
+      {user.role === "admin" && user.status === "active" ? (
+        <DropdownMenuItem asChild>
+          <Link to="/admin">
+            <Gavel aria-hidden="true" className="size-4" />
+            {t("nav.admin")}
+          </Link>
+        </DropdownMenuItem>
+      ) : null}
       <DropdownMenuItem asChild>
         <Link to="/settings">
           <Settings aria-hidden="true" className="size-4" />

@@ -2,8 +2,10 @@
  * Role tests for every M2 endpoint (SPEC.md §2.2, §6.3, §8.2, FR-AUTH-10):
  * visitor, pending, member, suspended and admin.
  */
+
 import { describe, expect, it } from "vitest";
-import { type Persona, seedUser, sessionFor, testApp, testClock } from "./helpers.ts";
+import { newId } from "../../src/shared/ids.ts";
+import { type Persona, seedUser, sessionFor, T0, testApp, testClock } from "./helpers.ts";
 
 type Role = "visitor" | Persona;
 const ROLES: Role[] = ["visitor", "pending", "member", "suspended", "admin"];
@@ -27,7 +29,27 @@ function nextHandle(): string {
   seq += 1;
   return `role_${seq}_${Date.now().toString(36).slice(-5)}`;
 }
+const HIDDEN: [number, string] = [404, "NOT_FOUND"];
+const ADMIN_ONLY = { visitor: HIDDEN, pending: HIDDEN, member: HIDDEN, suspended: HIDDEN } as const;
 const CASES: EndpointCase[] = [
+  {
+    name: "GET /admin/metrics",
+    method: "GET",
+    path: "/api/v1/admin/metrics",
+    expect: { ...ADMIN_ONLY, admin: 200 },
+  },
+  {
+    name: "GET /admin/reports",
+    method: "GET",
+    path: "/api/v1/admin/reports",
+    expect: { ...ADMIN_ONLY, admin: 200 },
+  },
+  {
+    name: "POST /admin/users/:id/unsuspend (unknown member)",
+    method: "POST",
+    path: `/api/v1/admin/users/${newId("usr", T0)}/unsuspend`,
+    expect: { ...ADMIN_ONLY, admin: HIDDEN },
+  },
   {
     name: "GET /config",
     method: "GET",

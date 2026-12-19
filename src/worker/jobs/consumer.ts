@@ -12,6 +12,7 @@ import { userHash } from "../middleware/session.ts";
 import { recomputeCrests, recomputePercentiles } from "../services/crest.ts";
 import { sendDigest } from "../services/digest.ts";
 import { runWantedMatch } from "../services/marketplace/wanted-matcher.ts";
+import { notifyJobFailed } from "../services/moderation.ts";
 import { purgeAccount } from "../services/privacy.ts";
 import { runPushSend } from "../services/push/subscriptions.ts";
 import { jobMessageSchema } from "./messages.ts";
@@ -30,10 +31,14 @@ export async function handleQueue(
   if (batch.queue.endsWith("-dlq")) {
     for (const message of batch.messages) {
       const parsed = jobMessageSchema.safeParse(message.body);
-      logger.error("job_dead_lettered", {
-        type: parsed.success ? parsed.data.type : "invalid",
-        attempts: message.attempts,
-      });
+      const type = parsed.success ? parsed.data.type : "invalid";
+      logger.error("job_dead_lettered", { type, attempts: message.attempts });
+      // §7.6: admins get an `ops_job_failed` notice; a failure here must not loop the DLQ.
+      try {
+        await notifyJobFailed(createDb(env.DB), type, clock());
+      } catch (error) {
+        logger.error("ops_notice_failed", { error });
+      }
       message.ack();
     }
     return;

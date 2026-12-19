@@ -15,7 +15,9 @@ export type CounterKey =
   | "emails_sent"
   | `affiliate_click:${string}`
   /** One per member and day: stops a retried `email.send` from sending a second digest. */
-  | `digest_sent:${string}`;
+  | `digest_sent:${string}`
+  /** Once per budget and day: the admin `ops_budget_warning` was sent. */
+  | `budget_warned:${string}`;
 
 export async function getCounter(db: Db, key: CounterKey, now: number): Promise<number> {
   const row = await db

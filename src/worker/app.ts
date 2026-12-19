@@ -18,6 +18,7 @@ import {
 } from "./middleware/request-context.ts";
 import { securityHeaders } from "./middleware/security-headers.ts";
 import { session } from "./middleware/session.ts";
+import { adminRoutes } from "./routes/admin.ts";
 import { affiliateRoutes } from "./routes/affiliate.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { bookRoutes } from "./routes/books.ts";
@@ -81,6 +82,7 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", userRoutes);
   app.route("/api/v1", loanRoutes);
   app.route("/api/v1", emailRoutes);
+  app.route("/api/v1", adminRoutes);
   app.route("/", affiliateRoutes);
 
   app.notFound(notFoundHandler);

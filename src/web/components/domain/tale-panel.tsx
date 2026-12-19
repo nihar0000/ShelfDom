@@ -173,7 +173,9 @@ export function TalePanel({
         {t("tale.writing")}
       </p>
     );
-  else if (current === "unavailable") body = <p>{t("tale.unavailable")}</p>;
+  // A Tale cleared by a moderator (FR-TALE-03) has no retry date and can be asked for again.
+  else if (current === "unavailable" && !(canRequest && tale.data && tale.data.retryAfter === null))
+    body = <p>{t("tale.unavailable")}</p>;
   else if (current === "ready") body = <Spinner />;
   else if (canRequest)
     body = (

@@ -225,6 +225,37 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        // Admin (§2.1 rule 4): everyone else gets the 404 page.
+        path: "admin",
+        lazy: async () => ({ Component: (await guards()).AdminRoute }),
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import("./pages/admin/index.tsx")).AdminMetricsPage,
+            }),
+          },
+          {
+            path: "reports",
+            lazy: async () => ({
+              Component: (await import("./pages/admin/reports.tsx")).AdminReportsPage,
+            }),
+          },
+          {
+            path: "reports/:reportId",
+            lazy: async () => ({
+              Component: (await import("./pages/admin/report-detail.tsx")).AdminReportDetailPage,
+            }),
+          },
+          {
+            path: "users/:userId",
+            lazy: async () => ({
+              Component: (await import("./pages/admin/user.tsx")).AdminUserPage,
+            }),
+          },
+        ],
+      },
+      {
         // Settings index, data and security: pending, member and suspended (§2.1).
         lazy: async () => ({ Component: (await guards()).SessionRoute }),
         children: [

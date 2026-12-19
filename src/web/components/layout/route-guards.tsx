@@ -8,6 +8,7 @@ import type { Me } from "../../../shared/schemas/me.ts";
 import { useUnreadCounts } from "../../hooks/use-notifications.ts";
 import { useSession } from "../../hooks/use-session.ts";
 import { t } from "../../i18n/t.ts";
+import { NotFoundPage } from "../../pages/not-found.tsx";
 import { NotificationBell } from "../domain/notification-bell.tsx";
 import { PushPrompt } from "../domain/push-prompt.tsx";
 import { buttonClasses } from "../ui/button.tsx";
@@ -159,7 +160,43 @@ export function EveryoneLayout() {
   return <PublicShell />;
 }
 
+/**
+ * Admin pages (§2.1 rule 4): anyone but an active admin, visitors included,
+ * sees the ordinary 404 page, so the admin area's existence isn't revealed.
+ */
+export function AdminLayout() {
+  const session = useSession();
+  if (session.isPending) {
+    return (
+      <FullPageStatus>
+        <Spinner label={t("guard.loading")} />
+      </FullPageStatus>
+    );
+  }
+  const user = session.data;
+  if (user?.role === "admin" && user.status === "active") {
+    return (
+      <MemberShell user={user}>
+        <Outlet context={user} />
+      </MemberShell>
+    );
+  }
+  if (user) {
+    return (
+      <MemberShell user={user}>
+        <NotFoundPage />
+      </MemberShell>
+    );
+  }
+  return (
+    <main id="main" className="py-10">
+      <NotFoundPage />
+    </main>
+  );
+}
+
 // Route-level components, so the router can load the guards as lazy chunks.
 export const MemberRoute = () => <MemberLayout allow="member" />;
 export const SessionRoute = () => <MemberLayout allow="pending" />;
 export const PendingRoute = PendingOnly;
+export const AdminRoute = AdminLayout;

@@ -17,7 +17,7 @@ export async function handleScheduled(
   const db = createDb(env.DB);
   switch (controller.cron) {
     case "*/15 * * * *":
-      await every15Min(db, controller.scheduledTime, logger);
+      await every15Min(db, loadConfig(env, logger), controller.scheduledTime, logger);
       break;
     case "30 7 * * *":
       await maintenance(db, env.JOBS, controller.scheduledTime, logger);

@@ -568,7 +568,7 @@ Enforcement: Hono middleware `requireRole(...)` gates each route, and every data
 #### 2.3.19 Admin (FR-ADMIN)
 
 - **FR-ADMIN-01** `/admin` shows: total members, members active today and in the last 7 days, active listings, offers today, trades completed in the last 7 days, open reports, AI requests today against budget, emails today against budget, and a link to error tracking.
-- **FR-ADMIN-02** `/admin/reports` lists open reports oldest first. Detail shows the target and context (for a message: the reported message with up to 5 messages on each side). Actions: dismiss, remove content (for a Tale report: clear the Tale, FR-TALE-03), warn (system notification), suspend (with reason), unsuspend.
+- **FR-ADMIN-02** `/admin/reports` lists open reports oldest first. Detail shows the target and context (for a message: the reported message with up to 5 messages on each side). Actions: dismiss, remove content, warn (system notification), suspend (with reason), unsuspend. Remove content means: a listing is taken down (made private, notes and meeting spot cleared, pending offers declined) but the member keeps the book; a message's text becomes "[removed by a moderator]"; a review is hidden and the rating recomputed; a member's bio is cleared; a Tale is cleared so the next member request writes it again (FR-TALE-03). Warn and suspend need a member, so Tale reports offer only dismiss and remove content.
 - **FR-ADMIN-03** Every admin action and every admin read of a conversation writes an `audit_log` entry.
 - **FR-ADMIN-04** Target: reports reviewed within 48 hours (manual process).
 
@@ -1813,7 +1813,7 @@ CREATE INDEX idx_activity_day ON user_activity_days(day);
 
 CREATE TABLE daily_counters (
   day    INTEGER NOT NULL,
-  key    TEXT NOT NULL,     -- ai_requests | ai_scan | ai_tale | emails_sent | affiliate_click:<retailer> | digest_sent:<userId>
+  key    TEXT NOT NULL,     -- ai_requests | ai_scan | ai_tale | emails_sent | affiliate_click:<retailer> | digest_sent:<userId> | budget_warned:<AI|Email>
   count  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, key)
 );
@@ -2296,7 +2296,7 @@ Members, pending users and visitors calling any `/api/v1/admin/*` endpoint recei
 
 | Schedule | Name | Tasks |
 |---|---|---|
-| `*/15 * * * *` | every-15-min | Expire pending offers past `expires_at` (in-app notifications only, no push); expire scans in `extracting` for more than 10 minutes as `failed` |
+| `*/15 * * * *` | every-15-min | Expire pending offers past `expires_at` (in-app notifications only, no push); expire scans in `extracting` for more than 10 minutes as `failed`; warn admins when a daily budget passes 80% (§7.6) |
 | `30 7 * * *` | maintenance (silent) | Delete expired sessions, email tokens older than 24 h, notifications older than 90 days, `copy_views` older than 30 days, idempotency keys older than 24 h, scans unconfirmed for 30 days (status `expired`, items deleted); erase loan borrower names 12 months after return; queue `crest.recompute` for members with `crest_dirty = 1`; queue `crest.percentiles`; queue `account.purge` for members deleted ≥ 30 days ago |
 | `0 14 * * *` | morning (member-facing) | Trade reminders (3 and 7 days after one confirmation), auto-complete (14 days), unconfirmed timeout (30 days), at most 25 trade actions per run (the rest wait for the next day); loan reminders by Toronto date; digests (queue `email.send` within the email budget, §6.6) |
 
@@ -2911,7 +2911,7 @@ No SSR or ISR in v1 (CPU budget, §3.1). Revisit after moving to Workers Paid if
 
 **Metrics**
 - Cloudflare dashboard: requests, CPU time percentiles, errors, D1 rows read and written, queue backlog.
-- In-app: `daily_counters` and the admin metrics page (FR-ADMIN-01). The maintenance job creates an admin notification `ops_budget_warning` when the AI or email budget passes 80% of its daily value.
+- In-app: `daily_counters` and the admin metrics page (FR-ADMIN-01). The 15-minute cron creates an admin notification `ops_budget_warning` when the AI or email budget passes 80% of its daily value, at most once per budget a day (`daily_counters` key `budget_warned:<AI|Email>`).
 - Web vitals from Cloudflare Web Analytics.
 - Product goals (§1.2) are computed weekly by running `scripts/goal-metrics.sql` with `wrangler d1 execute --remote` (no extra product surface).
 
@@ -3698,5 +3698,5 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0.6 | 2026-12-18 | Found at M4, founder-approved: §4.7.9 adds `GET /api/v1/wanted/:wantedId` (owner only, active or fulfilled entries, read-only like the list), so `/wanted/:wantedId` loads one entry and a link to a fulfilled entry no longer shows "not found". |
 | 1.0.7 | 2026-12-18 | M4 approved by the founder, with these amendments found at M4: E-6.3 the seller learns of a withdrawn offer from a system message in the conversation (§13.5 has no `offer_withdrawn` type); §4.7.12 the trade-cancel `note` is validated but not stored (no column in v1); §4.8 the morning job handles at most 25 trade actions per run to stay inside the Free plan limits; §9 M4 the `wanted.match` and `push.send` handlers live in services, dispatched by the queue consumer, instead of separate `jobs/` files. |
 | 1.0.8 | 2026-12-19 | Tale reports (founder decision at M5): the `reports` table also accepts target `tale` (target ID = work ID) with the Tale-only reasons `inaccurate` and `spoiler` (§4.4 enums and DDL, migration `0002_tale_reports.sql`); FR-SAFE-01, FR-TALE-03 and FR-ADMIN-02 say how Tale reports are made and that **Remove content** clears the Tale for rewriting; §4.7.6 the report endpoint accepts a repeat while the member's report is open. |
-| 1.0.9 | 2026-12-19 | M5 amendments, for founder approval with M5: §6.11.6 the "account deleted" email is sent within `DELETE /me` (the address is replaced in the same request, so a queued job couldn't find it), and `email.send` carries only the digest (§4.8); all of the member's copies become `removed` at deletion, not only listed ones, so none stays `lent` after its loans close; the once-a-day digest guard uses the `daily_counters` key `digest_sent:<userId>` (§4.4.5). |
+| 1.0.9 | 2026-12-19 | M5 amendments, for founder approval with M5: §6.11.6 the "account deleted" email is sent within `DELETE /me` (the address is replaced in the same request, so a queued job couldn't find it), and `email.send` carries only the digest (§4.8); all of the member's copies become `removed` at deletion, not only listed ones, so none stays `lent` after its loans close; the once-a-day digest guard uses the `daily_counters` key `digest_sent:<userId>` (§4.4.5); FR-ADMIN-02 spells out what **Remove content** does for each target; §7.6 the `ops_budget_warning` check runs in the 15-minute cron, once per budget a day, because the 07:30 UTC maintenance run could only see a day that had barely started. |
 

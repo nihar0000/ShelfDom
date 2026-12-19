@@ -495,7 +495,7 @@ export async function cancelTrade(
 // ------------------------------------------------------------------- reviews
 
 /** Rating average (one decimal) and count for a member, from visible reviews. */
-function ratingStatement(db: Db, userId: string, now: number) {
+export function ratingStatement(db: Db, userId: string, now: number) {
   return db.run(sql`INSERT INTO user_stats (user_id, rating_avg, rating_count, computed_at)
     SELECT ${userId}, ROUND(AVG(rating), 1), COUNT(*), ${now} FROM reviews WHERE reviewee_id = ${userId} AND removed_at IS NULL
     ON CONFLICT (user_id) DO UPDATE SET rating_avg = excluded.rating_avg, rating_count = excluded.rating_count`);

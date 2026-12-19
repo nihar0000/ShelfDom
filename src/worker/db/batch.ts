@@ -5,7 +5,7 @@
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "./client.ts";
 
-type Statement = BatchItem<"sqlite">;
+export type Statement = BatchItem<"sqlite">;
 /** What drizzle's own batch calls on every item (internal API, stable across 0.x). */
 interface Preparable {
   _prepare(): { getQuery(): { sql: string; params: unknown[] } };
