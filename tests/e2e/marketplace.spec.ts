@@ -4,55 +4,13 @@
  * that isn't under test (adding the seller's copy) goes through the API.
  * @marketplace
  */
-import AxeBuilder from "@axe-core/playwright";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_ISBN } from "./fake-upstream/catalog.ts";
-import { type SignedInMember, signInNewMember } from "./member.ts";
+import { type Actor, addCopy, expectNoAxeViolations, newMember, workIdFor } from "./member.ts";
 
 const TITLE = "Pride and Prejudice";
-
-interface Actor extends SignedInMember {
-  page: Page;
-}
-
-async function newMember(browser: Browser, browserName: string, name: string): Promise<Actor> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const member = await signInNewMember(page, browserName, name);
-  return { ...member, page };
-}
-
-async function workId(actor: Actor): Promise<string> {
-  const res = await actor.page.request.get(`/api/v1/books/isbn/${E2E_ISBN}`, {
-    headers: actor.headers,
-  });
-  expect(res.status()).toBe(200);
-  return ((await res.json()) as { work: { id: string } }).work.id;
-}
-
-/** The seller's copy, listed for sale at $12.50; returns its copy ID. */
-async function listCopy(seller: Actor, work: string): Promise<string> {
-  const res = await seller.page.request.post("/api/v1/library", {
-    headers: seller.headers,
-    data: {
-      workId: work,
-      addedVia: "barcode",
-      visibility: "for_sale",
-      condition: "very_good",
-      askingPriceCents: 1250,
-    },
-  });
-  expect(res.status()).toBe(201);
-  return ((await res.json()) as { copy: { id: string } }).copy.id;
-}
-
-async function expectNoAxeViolations(page: Page, browserName: string) {
-  // shortcut: axe crashes Playwright's Firefox page process (see library.spec.ts);
-  // scanned on Chromium and WebKit only. Retry on the next Playwright upgrade.
-  if (browserName === "firefox") return;
-  const result = await new AxeBuilder({ page }).analyze();
-  expect(result.violations).toEqual([]);
-}
+const workId = (actor: Actor) => workIdFor(actor, E2E_ISBN);
+const listCopy = (seller: Actor, work: string) => addCopy(seller, work, "for_sale");
 
 test.describe("E2E-04 marketplace @marketplace", () => {
   test("E2E-04 wanted match → offer → counter → accept → messages → confirm → review → shelf", async ({

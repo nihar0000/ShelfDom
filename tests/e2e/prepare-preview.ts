@@ -27,6 +27,11 @@ const E2E_VARS: Record<string, string> = {
   GEMINI_BASE_URL: "http://localhost:9100",
   GEMINI_API_KEY: "e2e-gemini-key",
   OPEN_LIBRARY_BASE_URL: "http://localhost:9100",
+  // M5: Wikipedia stand-in for Tales, and one admin per browser project (E2E-08).
+  WIKIPEDIA_BASE_URL: "http://localhost:9100",
+  ADMIN_EMAILS: ["chromium", "firefox", "webkit"]
+    .map((browser) => `e2e-admin-${browser}@example.com`)
+    .join(","),
 };
 
 writeFileSync(
@@ -39,8 +44,9 @@ execSync("pnpm exec wrangler d1 migrations apply DB --local", { stdio: "inherit"
 // Each run sends real (fake-delivered) sign-in emails; reset the local daily email cap
 // (§6.7, 95 a day) and AI budget (§6.11.8, 200 a day) so repeated runs on one day don't
 // hit EMAIL_UNAVAILABLE or AI_BUDGET_EXHAUSTED. Local database only.
+// Tales are cleared too, so E2E-07 sees each Tale written afresh.
 execSync(
-  `pnpm exec wrangler d1 execute DB --local --command "DELETE FROM daily_counters WHERE key IN ('emails_sent', 'ai_requests', 'ai_scan')"`,
+  `pnpm exec wrangler d1 execute DB --local --command "DELETE FROM daily_counters WHERE key IN ('emails_sent', 'ai_requests', 'ai_scan', 'ai_tale'); DELETE FROM tales"`,
   { stdio: "inherit" },
 );
 console.log("Preview prepared for end-to-end tests.");
