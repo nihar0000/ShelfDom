@@ -12,7 +12,17 @@ function randomIp(): string {
   return `10.${a}.${b}.${c}`;
 }
 
-export async function signInNewMember(page: Page, browserName: string): Promise<void> {
+export interface SignedInMember {
+  handle: string;
+  /** Origin and client IP headers for direct `page.request` API calls. */
+  headers: Record<string, string>;
+}
+
+export async function signInNewMember(
+  page: Page,
+  browserName: string,
+  displayName = "Scan Tester",
+): Promise<SignedInMember> {
   const ip = randomIp();
   // Own client IP per test, so per-IP limits aren't shared by parallel projects.
   await page.route("**/api/v1/**", (route) =>
@@ -47,11 +57,12 @@ export async function signInNewMember(page: Page, browserName: string): Promise<
   const config = (await (await page.request.get("/api/v1/config")).json()) as {
     legal: { termsVersion: string; privacyVersion: string };
   };
+  const handle = `m3_${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 1000)}`;
   const onboarded = await page.request.post("/api/v1/me/onboarding", {
     headers,
     data: {
-      displayName: "Scan Tester",
-      handle: `m3_${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 1000)}`,
+      displayName,
+      handle,
       postalCode: "M5V 2T6",
       ageAttested: true,
       acceptTerms: true,
@@ -60,4 +71,5 @@ export async function signInNewMember(page: Page, browserName: string): Promise<
     },
   });
   expect(onboarded.status()).toBe(200);
+  return { handle, headers };
 }

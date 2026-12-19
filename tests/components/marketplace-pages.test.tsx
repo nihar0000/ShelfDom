@@ -78,8 +78,8 @@ const LISTING: Listing = {
 };
 
 const OFFER: Offer = {
-  id: "ofr_01JEXAMPLE0000000000000001",
-  negotiationId: "ofr_01JEXAMPLE0000000000000001",
+  id: "off_01JEXAMPLE0000000000000001",
+  negotiationId: "off_01JEXAMPLE0000000000000001",
   round: 1,
   copy: { id: LISTING.copyId, work: WORK, condition: "good", askingPriceCents: 1200 },
   buyer: SELLER,
