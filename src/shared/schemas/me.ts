@@ -260,3 +260,9 @@ export const fsaResponseSchema = z.object({
   quebec: z.boolean(),
 });
 export type FsaResponse = z.infer<typeof fsaResponseSchema>;
+
+/** `DELETE /me` (§4.7.4): the handle, or the email address for a pending account. */
+export const deleteAccountSchema = z.object({
+  confirmHandle: z.string().trim().min(1, VALIDATION_MESSAGES.confirmHandle).max(254),
+});
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

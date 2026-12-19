@@ -3,7 +3,7 @@
  * enqueue, keeping CPU time minimal.
  */
 import { createDb } from "../db/client.ts";
-import type { Bindings } from "../env.ts";
+import { type Bindings, loadConfig } from "../env.ts";
 import { createLogger } from "../lib/logger.ts";
 import { every15Min } from "./every-15-min.ts";
 import { maintenance } from "./maintenance.ts";
@@ -23,7 +23,7 @@ export async function handleScheduled(
       await maintenance(db, env.JOBS, controller.scheduledTime, logger);
       break;
     case "0 14 * * *":
-      await morning(db, env.JOBS, controller.scheduledTime, logger);
+      await morning(db, loadConfig(env, logger), env.JOBS, controller.scheduledTime, logger);
       break;
     default:
       logger.warn("cron_unknown");

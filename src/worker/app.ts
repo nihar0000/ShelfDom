@@ -23,6 +23,7 @@ import { authRoutes } from "./routes/auth.ts";
 import { bookRoutes } from "./routes/books.ts";
 import { configRoutes } from "./routes/config.ts";
 import { conversationRoutes } from "./routes/conversations.ts";
+import { emailRoutes } from "./routes/email.ts";
 import { geoRoutes } from "./routes/geo.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { libraryRoutes } from "./routes/library.ts";
@@ -79,6 +80,7 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", safetyRoutes);
   app.route("/api/v1", userRoutes);
   app.route("/api/v1", loanRoutes);
+  app.route("/api/v1", emailRoutes);
   app.route("/", affiliateRoutes);
 
   app.notFound(notFoundHandler);

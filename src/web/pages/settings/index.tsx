@@ -1,5 +1,5 @@
 /** `/settings` (SPEC.md §2.1): sections available to this account's status. */
-import { Bell, ChevronRight, Lock, MapPin, ShieldCheck, UserRound } from "lucide-react";
+import { Bell, ChevronRight, FileDown, Lock, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { Link, useOutletContext } from "react-router";
 import type { Me } from "../../../shared/schemas/me.ts";
 import { PageHeader } from "../../components/layout/page-header.tsx";
@@ -34,6 +34,13 @@ const SECTIONS = [
     hint: "settings.privacyHint",
     icon: Lock,
     memberOnly: true,
+  },
+  {
+    to: "/settings/data",
+    title: "settings.data",
+    hint: "settings.dataHint",
+    icon: FileDown,
+    memberOnly: false,
   },
   {
     to: "/settings/security",

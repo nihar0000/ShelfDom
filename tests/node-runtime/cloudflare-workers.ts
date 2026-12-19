@@ -38,6 +38,7 @@ export const env = {
     TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
     LOG_HASH_SALT: "test-log-hash-salt",
     GEMINI_API_KEY: "test-gemini-key",
+    UNSUBSCRIBE_SIGNING_KEY: "test-unsubscribe-signing-key",
   }),
   DB: createNodeD1(),
   TEST_MIGRATIONS: await readD1Migrations("./migrations"),

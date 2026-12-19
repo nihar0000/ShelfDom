@@ -17,6 +17,7 @@ z.config({ jitless: true });
  * and the server (authoritative). `src/web/i18n/en.ts` re-exports them.
  */
 export const VALIDATION_MESSAGES = {
+  confirmHandle: "Type your handle to confirm.",
   email: "Enter a valid email address.",
   turnstile: "Please complete the check and try again.",
   displayName: "Use 2–40 letters, numbers or spaces.",

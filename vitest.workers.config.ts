@@ -22,6 +22,7 @@ export default defineConfig({
           TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
           LOG_HASH_SALT: "test-log-hash-salt",
           GEMINI_API_KEY: "test-gemini-key",
+          UNSUBSCRIBE_SIGNING_KEY: "test-unsubscribe-signing-key",
           GEMINI_BASE_URL: "https://generativelanguage.googleapis.com",
           GEMINI_DAILY_REQUEST_BUDGET: "200",
           OPEN_LIBRARY_BASE_URL: "https://openlibrary.org",

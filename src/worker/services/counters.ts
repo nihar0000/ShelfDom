@@ -13,7 +13,9 @@ export type CounterKey =
   | "ai_scan"
   | "ai_tale"
   | "emails_sent"
-  | `affiliate_click:${string}`;
+  | `affiliate_click:${string}`
+  /** One per member and day: stops a retried `email.send` from sending a second digest. */
+  | `digest_sent:${string}`;
 
 export async function getCounter(db: Db, key: CounterKey, now: number): Promise<number> {
   const row = await db

@@ -337,7 +337,7 @@ describe("§2.1 redirect rules", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/onboarding"));
   });
 
-  it("§2.1 rule 3 a suspended member sees the notice with a link to security", async () => {
+  it("§2.1 rule 3 a suspended member sees the notice with links to data and security", async () => {
     stubApi(makeMe({ status: "suspended" }));
     renderRoute("/home");
     expect(
@@ -346,6 +346,10 @@ describe("§2.1 redirect rules", () => {
     expect(screen.getByRole("link", { name: "Security settings" })).toHaveAttribute(
       "href",
       "/settings/security",
+    );
+    expect(screen.getByRole("link", { name: "Your data" })).toHaveAttribute(
+      "href",
+      "/settings/data",
     );
   });
 

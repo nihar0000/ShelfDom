@@ -53,6 +53,19 @@ export const crestPercentilesMessageSchema = z.object({
   v: z.literal(1),
 });
 
+export const emailSendMessageSchema = z.object({
+  type: z.literal("email.send"),
+  v: z.literal(1),
+  template: z.literal("digest"),
+  userId: z.string().regex(idPattern("usr")),
+});
+
+export const accountPurgeMessageSchema = z.object({
+  type: z.literal("account.purge"),
+  v: z.literal(1),
+  userId: z.string().regex(idPattern("usr")),
+});
+
 export const jobMessageSchema = z.discriminatedUnion("type", [
   scanResolveMessageSchema,
   wantedMatchMessageSchema,
@@ -60,5 +73,7 @@ export const jobMessageSchema = z.discriminatedUnion("type", [
   taleGenerateMessageSchema,
   crestRecomputeMessageSchema,
   crestPercentilesMessageSchema,
+  emailSendMessageSchema,
+  accountPurgeMessageSchema,
 ]);
 export type JobMessage = z.infer<typeof jobMessageSchema>;

@@ -1813,7 +1813,7 @@ CREATE INDEX idx_activity_day ON user_activity_days(day);
 
 CREATE TABLE daily_counters (
   day    INTEGER NOT NULL,
-  key    TEXT NOT NULL,     -- ai_requests | ai_scan | ai_tale | emails_sent | affiliate_click:<retailer>
+  key    TEXT NOT NULL,     -- ai_requests | ai_scan | ai_tale | emails_sent | affiliate_click:<retailer> | digest_sent:<userId>
   count  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, key)
 );
@@ -2287,7 +2287,7 @@ Members, pending users and visitors calling any `/api/v1/admin/*` endpoint recei
 | `wanted.match` | `{ copyId }` | Copy becomes a listing; price drops | FR-WANT-04/05; inserts `wanted_notifications` (notified = 1); creates notifications; queues `push.send` for `instant` entries (≤ 100 per job) | Primary key on `(wanted_id, copy_id)` |
 | `tale.generate` | `{ workId }` | `POST /books/:id/tale` | FR-TALE-01 to 04; status → `ready` or `unavailable` | Skips unless status is `generating` |
 | `push.send` | `{ userId, notificationId }` | Notification creation | Sends an empty push to each subscription (§4.9); removes subscriptions that return 404/410; `failure_count` + 1 on other errors, deletion after 5 failures | At-least-once; duplicate pushes are harmless (the newest notification is shown) |
-| `email.send` | `{ template: "digest" \| "account_deleted", userId }` | Morning cron, account deletion | Renders and sends via Resend; increments `emails_sent` | Skips the digest if one was already sent today |
+| `email.send` | `{ template: "digest", userId }` | Morning cron | Renders and sends via Resend; increments `emails_sent` | Skips the digest if one was already sent today (`daily_counters` key `digest_sent:<userId>`) |
 | `crest.recompute` | `{ userIds: string[] (≤25) }` | Maintenance cron, Crest view | FR-CREST-01 to 07 | Pure recalculation |
 | `crest.percentiles` | `{}` | Maintenance cron | Recomputes percentiles when ≥ 200 members have scores | Pure recalculation |
 | `account.purge` | `{ userId }` | Maintenance cron | §6.11 purge steps | Steps are safe to repeat |
@@ -2789,10 +2789,10 @@ The privacy policy discloses that data is processed outside Canada.
 #### 6.11.6 Account deletion and purge
 
 **At request (`DELETE /api/v1/me`):**
-1. Send the "account deleted" confirmation email (best effort; doesn't block deletion).
+1. Send the "account deleted" confirmation email directly, within the request (best effort; doesn't block deletion). It can't be queued: step 2 replaces the address.
 2. In one batch: set `status = 'deleted'`, `deleted_at = now`; set `email` to `deleted+<id>@shelfdom.invalid`; set `display_name = 'Former member'`, `handle`, `bio` and `google_photo_url` to NULL; marketing opt-in off.
 3. Delete sessions, push subscriptions and OAuth links.
-4. Set listed copies to `removed`; withdraw or decline (reason `unavailable`) open offers; cancel arranging trades (reason `other`) and notify counterparts; set wanted entries to `removed`; mark active loans as lender `returned`.
+4. Set the member's copies to `removed`; withdraw or decline (reason `unavailable`) open offers; cancel arranging trades (reason `other`) and notify counterparts; set wanted entries to `removed`; mark active loans as lender `returned`.
 5. The profile, listings and reviews disappear immediately (deleted members are excluded from every public query).
 
 **Purge job (`account.purge`, 30 days later):**
@@ -3698,4 +3698,5 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0.6 | 2026-12-18 | Found at M4, founder-approved: §4.7.9 adds `GET /api/v1/wanted/:wantedId` (owner only, active or fulfilled entries, read-only like the list), so `/wanted/:wantedId` loads one entry and a link to a fulfilled entry no longer shows "not found". |
 | 1.0.7 | 2026-12-18 | M4 approved by the founder, with these amendments found at M4: E-6.3 the seller learns of a withdrawn offer from a system message in the conversation (§13.5 has no `offer_withdrawn` type); §4.7.12 the trade-cancel `note` is validated but not stored (no column in v1); §4.8 the morning job handles at most 25 trade actions per run to stay inside the Free plan limits; §9 M4 the `wanted.match` and `push.send` handlers live in services, dispatched by the queue consumer, instead of separate `jobs/` files. |
 | 1.0.8 | 2026-12-19 | Tale reports (founder decision at M5): the `reports` table also accepts target `tale` (target ID = work ID) with the Tale-only reasons `inaccurate` and `spoiler` (§4.4 enums and DDL, migration `0002_tale_reports.sql`); FR-SAFE-01, FR-TALE-03 and FR-ADMIN-02 say how Tale reports are made and that **Remove content** clears the Tale for rewriting; §4.7.6 the report endpoint accepts a repeat while the member's report is open. |
+| 1.0.9 | 2026-12-19 | M5 amendments, for founder approval with M5: §6.11.6 the "account deleted" email is sent within `DELETE /me` (the address is replaced in the same request, so a queued job couldn't find it), and `email.send` carries only the digest (§4.8); all of the member's copies become `removed` at deletion, not only listed ones, so none stays `lent` after its loans close; the once-a-day digest guard uses the `daily_counters` key `digest_sent:<userId>` (§4.4.5). |
 

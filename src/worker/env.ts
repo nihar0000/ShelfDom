@@ -70,6 +70,8 @@ export interface Bindings {
   TURNSTILE_SECRET_KEY?: string;
   LOG_HASH_SALT?: string;
   GEMINI_API_KEY?: string;
+  /** HMAC key for one-click digest unsubscribe links (§4.7.17, §6.11.5). */
+  UNSUBSCRIBE_SIGNING_KEY?: string;
   /** Optional: enables the Google Books fallback catalogue (FR-CAT-01). */
   GOOGLE_BOOKS_API_KEY?: string;
   /** Optional: Web Push stays off until both VAPID keys are set (FR-NOTIF-02). */
@@ -93,6 +95,7 @@ const DEPLOYED_SECRETS = [
   "TURNSTILE_SECRET_KEY",
   "LOG_HASH_SALT",
   "GEMINI_API_KEY",
+  "UNSUBSCRIBE_SIGNING_KEY",
 ] as const;
 
 export const configSchema = z
@@ -141,6 +144,7 @@ export const configSchema = z
     TURNSTILE_SECRET_KEY: optionalString,
     LOG_HASH_SALT: optionalString,
     GEMINI_API_KEY: optionalString,
+    UNSUBSCRIBE_SIGNING_KEY: optionalString,
     GOOGLE_BOOKS_API_KEY: optionalString,
     VAPID_PRIVATE_KEY_JWK: optionalString,
   })

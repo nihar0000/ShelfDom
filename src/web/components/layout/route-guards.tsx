@@ -60,9 +60,17 @@ function SuspendedNotice() {
       title={t("guard.suspendedHeading")}
       description={t("guard.suspendedBody")}
       action={
-        <Link to="/settings/security" className={buttonClasses("primary", "md", "no-underline")}>
-          {t("guard.securityLink")}
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link to="/settings/data" className={buttonClasses("primary", "md", "no-underline")}>
+            {t("guard.dataLink")}
+          </Link>
+          <Link
+            to="/settings/security"
+            className={buttonClasses("secondary", "md", "no-underline")}
+          >
+            {t("guard.securityLink")}
+          </Link>
+        </div>
       }
     />
   );

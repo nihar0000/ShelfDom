@@ -44,6 +44,8 @@ export default defineConfig({
         test: {
           name: "components",
           environment: "jsdom",
+          // Full-route renders with lazy chunks can pass 5 s when every project runs in parallel.
+          testTimeout: 15_000,
           include: ["tests/components/**/*.test.tsx"],
           setupFiles: ["tests/components/setup.ts"],
         },

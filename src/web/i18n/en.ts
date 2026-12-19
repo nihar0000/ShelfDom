@@ -233,6 +233,7 @@ export const en = {
     suspendedHeading: "Your account is suspended",
     suspendedBody: "You can still download your data or sign out of every device.",
     securityLink: "Security settings",
+    dataLink: "Your data",
   },
   settings: {
     title: "Settings",
@@ -247,6 +248,8 @@ export const en = {
     notificationsHint: "Push alerts and the daily digest",
     privacy: "Privacy",
     privacyHint: "Blocked members and marketing email",
+    data: "Your data",
+    dataHint: "Download your data or delete your account",
     back: "Back to settings",
     saved: "Changes saved",
     save: "Save changes",
@@ -280,6 +283,23 @@ export const en = {
     radius: "Default distance",
     radiusHelp: "How far to look for books and readers by default.",
     radiusOption: "{km} km",
+  },
+  dataSettings: {
+    title: "Your data",
+    exportHeading: "Download your data",
+    exportBody:
+      "Get a copy of everything Shelfdom holds about you as a JSON file. You can download it once every 24 hours.",
+    export: "Download my data",
+    deleteHeading: "Delete your account",
+    deleteBody:
+      "Your profile, listings and reviews disappear right away, and open offers and trades are cancelled. The rest of your data is removed within 30 days, and from backups within 60 days. This can't be undone.",
+    delete: "Delete my account",
+    confirmTitle: "Delete your account?",
+    confirmBody: "This can't be undone.",
+    confirmHandle: "Type your handle ({handle}) to confirm",
+    confirmEmail: "Type your email address to confirm",
+    deleteForever: "Delete forever",
+    deleted: "Your account was deleted.",
   },
   securitySettings: {
     title: "Security settings",
@@ -824,6 +844,7 @@ export const en = {
   },
   notificationSettings: {
     title: "Notifications",
+    unsubscribed: "You're unsubscribed from the daily digest. You can turn it back on below.",
     hint: "Push alerts and the daily digest",
     pushHeading: "Push notifications on this device",
     pushOn: "Push is on for this device.",

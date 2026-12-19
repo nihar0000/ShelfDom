@@ -1,9 +1,9 @@
 /**
- * Current-account routes (SPEC.md §4.7.4, FR-ONB, FR-PROF). Home, crest, export
- * and deletion arrive in later milestones.
+ * Current-account routes (SPEC.md §4.7.4, FR-ONB, FR-PROF, FR-PRIV).
  */
 import { Hono } from "hono";
 import {
+  deleteAccountSchema,
   handleAvailableQuerySchema,
   onboardingRequestSchema,
   patchMeSchema,
@@ -13,7 +13,9 @@ import type { AppContext, AppEnv } from "../env.ts";
 import { AppError } from "../lib/app-error.ts";
 import { validate } from "../lib/validate.ts";
 import { authOf, requireRole } from "../middleware/require-role.ts";
+import { clearSessionCookie } from "../services/auth/sessions.ts";
 import { getCrest } from "../services/crest.ts";
+import { deleteAccount, exportData } from "../services/privacy.ts";
 import {
   acknowledgeScanNotice,
   checkHandle,
@@ -42,6 +44,31 @@ export const meRoutes = new Hono<AppEnv>()
       ),
     ),
   )
+  .get("/me/export", requireRole("session"), async (c) => {
+    const { filename, data } = await exportData(
+      c.get("db"),
+      authOf(c.get("auth")).user,
+      c.get("clock")(),
+    );
+    return c.body(JSON.stringify(data, null, 2), 200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
+    });
+  })
+  .delete("/me", requireRole("session"), validate("json", deleteAccountSchema), async (c) => {
+    await deleteAccount(
+      c.get("db"),
+      c.get("config"),
+      c.env.JOBS,
+      authOf(c.get("auth")).user,
+      c.req.valid("json").confirmHandle,
+      c.get("logger"),
+      c.get("clock")(),
+    );
+    clearSessionCookie(c);
+    return c.json({ deleted: true as const }, 202);
+  })
   .get("/me", requireRole("session"), async (c) =>
     c.json(await toMe(c.get("db"), c.get("config"), authOf(c.get("auth")).user, c.get("clock")())),
   )

@@ -8,8 +8,11 @@ import { createDb } from "../db/client.ts";
 import { type Bindings, loadConfig } from "../env.ts";
 import { createLogger } from "../lib/logger.ts";
 import { SubrequestBudget } from "../lib/upstream.ts";
+import { userHash } from "../middleware/session.ts";
 import { recomputeCrests, recomputePercentiles } from "../services/crest.ts";
+import { sendDigest } from "../services/digest.ts";
 import { runWantedMatch } from "../services/marketplace/wanted-matcher.ts";
+import { purgeAccount } from "../services/privacy.ts";
 import { runPushSend } from "../services/push/subscriptions.ts";
 import { jobMessageSchema } from "./messages.ts";
 import { handleScanResolve } from "./scan-resolve.ts";
@@ -66,6 +69,17 @@ export async function handleQueue(
           break;
         case "crest.percentiles":
           await recomputePercentiles(db);
+          break;
+        case "email.send":
+          await sendDigest(db, config, job.userId, logger, clock());
+          break;
+        case "account.purge":
+          await purgeAccount(
+            db,
+            job.userId,
+            await userHash(config.LOG_HASH_SALT, job.userId),
+            clock(),
+          );
           break;
       }
       message.ack();

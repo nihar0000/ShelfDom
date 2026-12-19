@@ -11,10 +11,12 @@ import { AppError } from "../lib/app-error.ts";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** §4.7.8: the shelf photo upload takes JPEG or WebP bytes (the route checks the magic bytes). */
 const IMAGE_UPLOAD_PATH = "/api/v1/scans";
+/** §4.7.17: RFC 8058 one-click unsubscribe comes from mail providers, form-encoded, without our Origin. */
+const ONE_CLICK_UNSUBSCRIBE_PATH = "/api/v1/email/unsubscribe";
 
 export function csrfProtection(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (SAFE_METHODS.has(c.req.method)) return next();
+    if (SAFE_METHODS.has(c.req.method) || c.req.path === ONE_CLICK_UNSUBSCRIBE_PATH) return next();
     if (c.req.header("Origin") !== c.get("config").APP_ORIGIN) throw new AppError("CSRF_REJECTED");
     const contentType = c.req.header("Content-Type");
     // Judge by the headers (RFC 9110 §6.4.1): some runtimes, such as the Vite dev

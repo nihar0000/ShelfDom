@@ -3,7 +3,7 @@
  * FR-NOTIF-06): push on this device, per-type push toggles and the digest.
  */
 import { useEffect, useState } from "react";
-import { useOutletContext } from "react-router";
+import { useOutletContext, useSearchParams } from "react-router";
 import type { Me } from "../../../shared/schemas/me.ts";
 import { PageHeader } from "../../components/layout/page-header.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -109,6 +109,8 @@ export function NotificationSettingsPage() {
   const update = useUpdateMe();
   const prefs = user.notifyPrefs;
   const save = (next: Me["notifyPrefs"]) => update.mutate({ notifyPrefs: next });
+  // §4.7.17: the one-click unsubscribe link lands here.
+  const [params] = useSearchParams();
 
   return (
     <>
@@ -116,6 +118,11 @@ export function NotificationSettingsPage() {
       <SettingsBackLink />
       <PageHeader title={t("notificationSettings.title")} />
       <div className="flex max-w-xl flex-col gap-6">
+        {params.get("unsubscribed") === "1" ? (
+          <p role="status" className="border border-border bg-surface-2 p-3">
+            {t("notificationSettings.unsubscribed")}
+          </p>
+        ) : null}
         <Card as="section" aria-labelledby="push-heading" className="flex flex-col gap-3 p-4">
           <h2 id="push-heading" className="font-display text-lg">
             {t("notificationSettings.pushHeading")}

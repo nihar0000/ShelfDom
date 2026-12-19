@@ -55,6 +55,14 @@ export interface CatalogFakes {
   wikiSearch: (q: string) => { key: string; title: string }[];
   /** Wikipedia summaries by page key. */
   wikiSummaries: Record<string, { type?: string; title: string; extract: string } | undefined>;
+  /** Emails accepted by the fake Resend API. */
+  emails: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    headers?: Record<string, string>;
+  }[];
   restore(): void;
 }
 
@@ -70,6 +78,7 @@ export function catalogFakes(): CatalogFakes {
     olUserAgents: [],
     wikiSearch: () => [],
     wikiSummaries: {},
+    emails: [],
     restore: () => spy.mockRestore(),
   };
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -92,6 +101,10 @@ export function catalogFakes(): CatalogFakes {
       return Response.json({
         candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
       });
+    }
+    if (url.href === "https://api.resend.com/emails") {
+      state.emails.push(JSON.parse(String(init?.body)));
+      return Response.json({ id: crypto.randomUUID() });
     }
     if (url.host === "en.wikipedia.org") {
       if (url.pathname === "/w/rest.php/v1/search/title")

@@ -225,13 +225,19 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        // Settings index and security: pending, member and suspended (§2.1).
+        // Settings index, data and security: pending, member and suspended (§2.1).
         lazy: async () => ({ Component: (await guards()).SessionRoute }),
         children: [
           {
             path: "settings",
             lazy: async () => ({
               Component: (await import("./pages/settings/index.tsx")).SettingsIndexPage,
+            }),
+          },
+          {
+            path: "settings/data",
+            lazy: async () => ({
+              Component: (await import("./pages/settings/data.tsx")).DataSettingsPage,
             }),
           },
           {
