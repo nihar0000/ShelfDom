@@ -129,7 +129,7 @@
         "EMAIL_FROM": "Shelfdom <hello@example.com>",
         "EMAIL_DAILY_BUDGET": "90",
         "CONTACT_MAILING_ADDRESS": "PO Box 0000, Toronto, ON  A1A 1A1",
-        "VAPID_PUBLIC_KEY": "",
+        "VAPID_PUBLIC_KEY": "BMC3RpYhme4gdyMdj68gfy6UZBYhzNIOuaGPhbgl4xxE457HTzhY0FoAZPAh3z2vNURr48h4mFhxOebqW3EEFNU",
         "VAPID_SUBJECT": "mailto:hello@example.com",
         "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
         "QUEBEC_SIGNUPS_ENABLED": "false",
