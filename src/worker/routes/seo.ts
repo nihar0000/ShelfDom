@@ -79,22 +79,26 @@ function listingsHtml(heading: string, listings: Listing[]): string {
 }
 
 /** The SPA template (pre-rendered `index.html`) from the static assets. */
-function fetchTemplate(c: SeoContext): Promise<Response> {
-  return c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
+async function fetchTemplate(c: SeoContext): Promise<Response> {
+  const template = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url)));
+  if (!template.ok) throw new Error(`SPA template unavailable (${template.status})`);
+  return template;
 }
 
 /**
- * Serve from the Cache API keyed by URL and release (a cached page must not point
- * at asset hashes from an older deploy), or build, cache and return it.
+ * Serve from the Cache API keyed by URL and `variant`, or build, cache and
+ * return it. Pages use the template's ETag as the variant, so a cached page
+ * never points at script hashes from another build.
  */
 async function cached(
   c: SeoContext,
   seconds: number,
   browserSeconds: number,
   build: () => Promise<Response>,
+  variant: string = APP_VERSION,
 ): Promise<Response> {
   const key = new URL(c.req.url);
-  key.searchParams.set("__v", APP_VERSION);
+  key.searchParams.set("__v", variant);
   const cache = caches.default;
   const hit = await cache.match(key.toString());
   if (hit) return new Response(hit.body, hit);
@@ -105,12 +109,6 @@ async function cached(
   const response = new Response(stored.body, stored);
   response.headers.set("Cache-Control", `public, max-age=${browserSeconds}`);
   return response;
-}
-
-async function render(c: SeoContext, page: SeoPage, status = 200): Promise<Response> {
-  const template = await fetchTemplate(c);
-  if (!template.ok) throw new Error(`SPA template unavailable (${template.status})`);
-  return injectPage(template, page, c.get("config").APP_ORIGIN, status);
 }
 
 function missingPage(c: SeoContext, status: 404 | 410): SeoPage {
@@ -134,17 +132,33 @@ async function pageOr404(
   c: SeoContext,
   build: () => Promise<SeoPage | Response>,
 ): Promise<Response> {
-  return cached(c, PAGE_CACHE_SECONDS, 60, async () => {
-    try {
-      const page = await build();
-      return page instanceof Response ? page : await render(c, page);
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      if (error.code === "LISTING_GONE") return render(c, missingPage(c, 410), 410);
-      if (error.status === 404) return render(c, missingPage(c, 404), 404);
-      throw error;
-    }
-  });
+  const template = await fetchTemplate(c);
+  const origin = c.get("config").APP_ORIGIN;
+  let streamed = false;
+  const inject = (page: SeoPage, status: number) => {
+    streamed = true;
+    return injectPage(template, page, origin, status);
+  };
+  const response = await cached(
+    c,
+    PAGE_CACHE_SECONDS,
+    60,
+    async () => {
+      try {
+        const page = await build();
+        return page instanceof Response ? page : inject(page, 200);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        if (error.code === "LISTING_GONE") return inject(missingPage(c, 410), 410);
+        if (error.status === 404) return inject(missingPage(c, 404), 404);
+        throw error;
+      }
+    },
+    template.headers.get("ETag") ?? APP_VERSION,
+  );
+  // On a cache hit (or a redirect) the template wasn't used; release its body.
+  if (!streamed) await template.body?.cancel();
+  return response;
 }
 
 async function activeListingCount(db: Db, where: SQL): Promise<number> {

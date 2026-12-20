@@ -228,3 +228,22 @@ describe("§7.4 /explore and sitemaps", () => {
     expect((await call("/sitemaps/secrets-1.xml")).status).toBe(404);
   });
 });
+
+describe("§7.2 SEO page cache", () => {
+  it("SEO a new build (template ETag) never serves pages that point at old script hashes", async () => {
+    let build = "one";
+    const assets = {
+      fetch: async () =>
+        new Response(TEMPLATE.replace("main-abc.js", `main-${build}.js`), {
+          headers: { "Content-Type": "text/html", ETag: `"${build}"` },
+        }),
+    } as unknown as Fetcher;
+    const callBuild = testApp(testClock(), { ASSETS: assets });
+    const workId = await seedWork("Cache Keys", "Kit Lane");
+    const first = await (await callBuild(`/b/${workId}/cache-keys`)).text();
+    expect(first).toContain("/assets/main-one.js");
+    build = "two";
+    const second = await (await callBuild(`/b/${workId}/cache-keys`)).text();
+    expect(second).toContain("/assets/main-two.js");
+  });
+});
