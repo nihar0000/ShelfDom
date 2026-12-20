@@ -10,6 +10,7 @@ import { ERROR_CODES, type ErrorBody, type ErrorCode } from "../../shared/errors
 import type { AppContext, AppEnv } from "../env.ts";
 import { isAppError } from "../lib/app-error.ts";
 import { createLogger } from "../lib/logger.ts";
+import { reportError } from "../lib/sentry.ts";
 
 function respond(c: AppContext, code: ErrorCode, message: string, details?: unknown): Response {
   c.set("errorCode", code);
@@ -51,7 +52,10 @@ function codeForHttpStatus(status: number): ErrorCode {
 export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
   const logger = c.get("logger") ?? createLogger();
   if (isAppError(error)) {
-    if (error.status >= 500) logger.error("app_error", { code: error.code, error });
+    if (error.status >= 500) {
+      logger.error("app_error", { code: error.code, error });
+      reportError(error);
+    }
     if (error.code === "RATE_LIMITED") {
       const retryAfter = (error.details as { retryAfter?: unknown } | undefined)?.retryAfter;
       c.header("Retry-After", String(typeof retryAfter === "number" ? retryAfter : 60));
@@ -60,10 +64,15 @@ export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
   }
   if (error instanceof HTTPException) {
     const code = codeForHttpStatus(error.status);
-    if (code === "INTERNAL") logger.error("http_exception", { status: error.status, error });
+    if (code === "INTERNAL") {
+      logger.error("http_exception", { status: error.status, error });
+      reportError(error);
+    }
     return respond(c, code, ERROR_CODES[code].message);
   }
   logger.error("unhandled_error", { error });
+  // Hono catches every error before Sentry's handler wrapper sees it (§7.5).
+  reportError(error);
   return respond(c, "INTERNAL", ERROR_CODES.INTERNAL.message);
 };
 

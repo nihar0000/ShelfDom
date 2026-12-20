@@ -9,9 +9,11 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { createBrowserRouter, matchRoutes } from "react-router";
 import { App } from "./app.tsx";
 import { captureInstallPrompt } from "./hooks/use-install-prompt.ts";
+import { initSentry } from "./lib/sentry.ts";
 import { registerServiceWorker } from "./lib/service-worker.ts";
 import { routes } from "./router.tsx";
 
+initSentry();
 captureInstallPrompt();
 // FR-PWA-01/02: the service worker serves the offline shell to every visitor in production builds.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
