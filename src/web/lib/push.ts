@@ -4,11 +4,9 @@
  * manages the subscription.
  */
 import { api } from "./api.ts";
+import { registerServiceWorker } from "./service-worker.ts";
 
 export type PushSupport = "supported" | "unsupported" | "ios-needs-install";
-
-/** In development Vite serves the TypeScript source as a module worker. */
-const SW_URL = import.meta.env.DEV ? "/sw.ts" : "/sw.js";
 
 export function pushSupport(): PushSupport {
   if (typeof window === "undefined") return "unsupported";
@@ -18,13 +16,6 @@ export function pushSupport(): PushSupport {
   // FR-NOTIF-06: iOS exposes push only to the installed PWA.
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
   return ios ? "ios-needs-install" : "unsupported";
-}
-
-export function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
-  return navigator.serviceWorker.register(SW_URL, {
-    scope: "/",
-    type: import.meta.env.DEV ? "module" : "classic",
-  });
 }
 
 function keyBytes(base64Url: string): Uint8Array<ArrayBuffer> {

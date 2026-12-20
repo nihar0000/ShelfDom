@@ -16,10 +16,16 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
+  // One local workerd and SQLite file serve all three browsers in parallel; API
+  // reads can queue behind sign-in writes for a few seconds.
+  expect: { timeout: 10_000 },
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
+    // The service worker precaches the shell in every new context; journeys don't
+    // need it. The PWA test in public-pages.spec.ts allows it.
+    serviceWorkers: "block",
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

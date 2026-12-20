@@ -123,6 +123,36 @@ export function robotsTxt(): string {
   );
 }
 
+/**
+ * §5.9 precache list: pre-rendered pages, `/offline`, the shell's own assets
+ * (entry script, module preloads, CSS, preloaded fonts) and the install icons.
+ */
+export function precacheList(template: string): string[] {
+  const assets = [...template.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1] ?? "");
+  return [
+    ...PRERENDERED_PATHS,
+    "/offline",
+    ...new Set(assets),
+    "/manifest.webmanifest",
+    "/theme-init.js",
+    "/favicon.svg",
+    "/icons/icon-192.png",
+    "/icons/icon-512.png",
+  ];
+}
+
+/** Prepend the precache list to the built service worker (a new list makes a new worker). */
+function writePrecache(template: string): void {
+  const swPath = `${clientDir}sw.js`;
+  const source = readFileSync(swPath, "utf8");
+  if (source.startsWith("self.__SHELFDOM_PRECACHE__")) {
+    throw new Error("dist/client/sw.js already has a precache list (was it already processed?)");
+  }
+  const list = precacheList(template);
+  writeFileSync(swPath, `self.__SHELFDOM_PRECACHE__=${JSON.stringify(list)};\n${source}`);
+  console.log(`wrote ${list.length} precache entries into dist/client/sw.js`);
+}
+
 async function main(): Promise<void> {
   const templatePath = `${clientDir}index.html`;
   const template = readFileSync(templatePath, "utf8");
@@ -144,6 +174,7 @@ async function main(): Promise<void> {
     writeFileSync(`${clientDir}${file}`, html);
     console.log(`prerendered ${path} -> dist/client/${file}`);
   }
+  writePrecache(template);
   writeFileSync(`${clientDir}_headers`, headersFile());
   console.log("wrote dist/client/_headers");
   writeFileSync(`${clientDir}robots.txt`, robotsTxt());

@@ -9,7 +9,9 @@ import { ErrorState } from "../ui/error-state.tsx";
  */
 export function RouteError() {
   const error = useRouteError();
-  usePageTitle(t("errorBoundary.title"));
+  // FR-PWA-02: offline, a route whose code or data can't load shows the offline state.
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  usePageTitle(t(offline ? "offline.title" : "errorBoundary.title"));
   const requestId =
     error !== null &&
     typeof error === "object" &&
@@ -21,9 +23,9 @@ export function RouteError() {
     <main id="main" className="px-4">
       <ErrorState
         headingLevel="h1"
-        title={t("errorBoundary.heading")}
-        description={t("errorBoundary.body")}
-        requestId={requestId}
+        title={t(offline ? "offline.heading" : "errorBoundary.heading")}
+        description={t(offline ? "offline.body" : "errorBoundary.body")}
+        requestId={offline ? null : requestId}
         onRetry={() => window.location.reload()}
       />
     </main>

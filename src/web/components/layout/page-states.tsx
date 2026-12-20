@@ -1,4 +1,4 @@
-/** Shared §5.6 states: list skeletons and the generic error with a request reference. */
+/** Shared §5.6 states: list skeletons, the offline state and the generic error with a request reference. */
 import { t } from "../../i18n/t.ts";
 import { isApiError } from "../../lib/api.ts";
 import { ErrorState } from "../ui/error-state.tsx";
@@ -29,12 +29,14 @@ export function QueryError({
   onRetry: () => void;
   headingLevel?: "h1" | "h2";
 }) {
+  // FR-PWA-02: API-backed screens show an offline state when the network is gone.
+  const offline = isApiError(error) && error.code === "NETWORK";
   return (
     <ErrorState
       headingLevel={headingLevel}
-      title={t("errorBoundary.heading")}
-      description={t("errorBoundary.body")}
-      requestId={isApiError(error) ? error.requestId : null}
+      title={t(offline ? "offline.heading" : "errorBoundary.heading")}
+      description={t(offline ? "offline.body" : "errorBoundary.body")}
+      requestId={isApiError(error) && !offline ? error.requestId : null}
       onRetry={onRetry}
     />
   );

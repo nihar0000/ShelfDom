@@ -9,6 +9,7 @@ import { useUnreadCounts } from "../../hooks/use-notifications.ts";
 import { useSession } from "../../hooks/use-session.ts";
 import { t } from "../../i18n/t.ts";
 import { NotFoundPage } from "../../pages/not-found.tsx";
+import { InstallPrompt } from "../domain/install-prompt.tsx";
 import { NotificationBell } from "../domain/notification-bell.tsx";
 import { PushPrompt } from "../domain/push-prompt.tsx";
 import { buttonClasses } from "../ui/button.tsx";
@@ -92,6 +93,7 @@ function MemberShell({ user, children }: { user: Me; children: ReactNode }) {
       }
       unreadMessages={unread.data?.messages ?? 0}
     >
+      {active ? <InstallPrompt /> : null}
       {children}
       {active ? <PushPrompt /> : null}
     </AppShell>

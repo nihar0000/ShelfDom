@@ -3,6 +3,7 @@
  * the endpoint's origin, valid 12 hours, that verifies with the public key.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { generateVapidKeys } from "../../scripts/generate-vapid-keys.ts";
 import { decodeBase64Url, encodeBase64Url } from "../../src/worker/lib/crypto.ts";
 import {
   sendEmptyPush,
@@ -78,5 +79,34 @@ describe("§4.9 VAPID", () => {
       }),
     );
     expect(await sendEmptyPush("https://web.push.apple.com/x", keys, NOW)).toBe(0);
+  });
+});
+
+describe("scripts/generate-vapid-keys.ts", () => {
+  it("§4.9 generates a P-256 pair whose JWT verifies with the published public key", async () => {
+    const { publicKey, privateJwk } = await generateVapidKeys();
+    expect(decodeBase64Url(publicKey)).toHaveLength(65);
+    expect(Object.keys(JSON.parse(privateJwk)).sort()).toEqual(["crv", "d", "kty", "x", "y"]);
+    const header = await vapidAuthorization(
+      "https://fcm.googleapis.com/fcm/send/abc",
+      { publicKey, privateKeyJwk: privateJwk, subject: "mailto:push@example.com" },
+      NOW,
+    );
+    const [, token = ""] = /t=([^,]+)/.exec(header) ?? [];
+    const [head = "", payload = "", signature = ""] = token.split(".");
+    const verifyKey = await crypto.subtle.importKey(
+      "raw",
+      decodeBase64Url(publicKey),
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    const valid = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      verifyKey,
+      decodeBase64Url(signature),
+      new TextEncoder().encode(`${head}.${payload}`),
+    );
+    expect(valid).toBe(true);
   });
 });

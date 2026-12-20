@@ -135,6 +135,16 @@ export const en = {
     heading: "This page has wandered off the shelf",
     body: "We couldn't find the page you were looking for. It may have moved, or the link may be mistyped.",
   },
+  update: {
+    ready: "A new version is ready.",
+    refresh: "Refresh",
+  },
+  install: {
+    heading: "Install Shelfdom",
+    body: "Add Shelfdom to your home screen for quick scans and offers, even on a patchy connection.",
+    install: "Install",
+    notNow: "Not now",
+  },
   offline: {
     title: "Offline",
     heading: "You're offline",

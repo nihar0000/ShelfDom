@@ -8,7 +8,15 @@ import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { createBrowserRouter, matchRoutes } from "react-router";
 import { App } from "./app.tsx";
+import { captureInstallPrompt } from "./hooks/use-install-prompt.ts";
+import { registerServiceWorker } from "./lib/service-worker.ts";
 import { routes } from "./router.tsx";
+
+captureInstallPrompt();
+// FR-PWA-01/02: the service worker serves the offline shell to every visitor in production builds.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void registerServiceWorker().catch(() => undefined);
+}
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Missing #root element");

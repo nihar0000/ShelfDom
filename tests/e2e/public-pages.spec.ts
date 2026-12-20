@@ -168,3 +168,40 @@ test.describe("E2E-10 public pages @public", () => {
     await page.context().close();
   });
 });
+
+test.describe("FR-PWA installable and offline @pwa", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("FR-PWA-01 FR-PWA-02 manifest, service worker control and offline pages", async ({
+    page,
+    browserName,
+    context,
+    request,
+  }) => {
+    // Playwright supports service workers fully only in Chromium.
+    test.skip(browserName !== "chromium", "service workers are exercised on Chromium");
+    const manifest = (await (await request.get("/manifest.webmanifest")).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(manifest).toMatchObject({
+      name: "Shelfdom",
+      start_url: "/home?source=pwa",
+      display: "standalone",
+      background_color: "#F6EFDF",
+      theme_color: "#7B1E2B",
+      categories: ["books", "shopping", "social"],
+    });
+
+    await page.goto("/terms");
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await context.setOffline(true);
+    // A pre-rendered page comes from the precache.
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
+    // An API-backed screen gets the app shell and shows the offline state.
+    await page.goto("/explore?fsa=M5V");
+    await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
+    await context.setOffline(false);
+  });
+});

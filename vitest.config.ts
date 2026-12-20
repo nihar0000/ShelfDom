@@ -66,6 +66,8 @@ export default defineConfig({
       include: ["src/shared/**/*.ts", "src/worker/**/*.ts", "src/web/**/*.{ts,tsx}"],
       exclude: [
         "src/web/main.tsx",
+        // Service worker scope; exercised by the Chromium E2E PWA test (public-pages.spec.ts).
+        "src/web/sw.ts",
         // Worker entry wiring only; covered by the workerd integration suite.
         "src/worker/index.ts",
         "**/*.d.ts",
