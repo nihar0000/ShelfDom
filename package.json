@@ -22,7 +22,7 @@
     "test:watch": "vitest",
     "test:workers": "vitest run -c vitest.workers.config.ts",
     "e2e": "playwright test",
-    "lhci": "lhci autorun",
+    "lhci": "tsx --tsconfig tsconfig.node.json scripts/lighthouse.ts",
     "check:contrast": "tsx --tsconfig tsconfig.node.json scripts/check-contrast.ts",
     "check:bundle": "tsx --tsconfig tsconfig.node.json scripts/check-bundle-size.ts",
     "check:licences": "tsx --tsconfig tsconfig.node.json scripts/check-licences.ts",
