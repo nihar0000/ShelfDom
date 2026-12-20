@@ -161,9 +161,15 @@ function compressingProxy(): Promise<Server> {
   return new Promise((resolve) => server.listen(4174, () => resolve(server)));
 }
 
-function lhci(args: string[]) {
-  const result = spawnSync(process.execPath, [LHCI, ...args], { stdio: "inherit" });
-  if (result.status !== 0) throw new Error(`lhci ${args[0]} failed`);
+/** Async on purpose: the compressing proxy runs in this process and must keep answering. */
+function lhci(args: string[]): Promise<void> {
+  const child = spawn(process.execPath, [LHCI, ...args], { stdio: "inherit" });
+  return new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("exit", (code) =>
+      code === 0 ? resolve() : reject(new Error(`lhci ${args[0]} failed`)),
+    );
+  });
 }
 
 const upstream = start("tsx tests/e2e/fake-upstream/server.ts");
@@ -181,20 +187,20 @@ try {
   if (!bookPath) throw new Error("no canonical book URL");
   proxy = await compressingProxy();
   // Visitors see the public pages; the library is measured as the signed-in member.
-  lhci([
+  await lhci([
     "collect",
     `--url=${MEASURED}/`,
     `--url=${MEASURED}/explore`,
     `--url=${MEASURED}${bookPath}`,
   ]);
-  lhci([
+  await lhci([
     "collect",
     "--additive",
     `--url=${MEASURED}/library`,
     `--settings.extraHeaders=${JSON.stringify({ Cookie: cookie })}`,
   ]);
-  lhci(["assert"]);
-  lhci(["upload"]);
+  await lhci(["assert"]);
+  await lhci(["upload"]);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   failed = true;
