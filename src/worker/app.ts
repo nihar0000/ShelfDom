@@ -37,6 +37,7 @@ import { pushRoutes } from "./routes/push.ts";
 import { reviewRoutes } from "./routes/reviews.ts";
 import { safetyRoutes } from "./routes/safety.ts";
 import { scanRoutes } from "./routes/scans.ts";
+import { seoRoutes } from "./routes/seo.ts";
 import { tradeRoutes } from "./routes/trades.ts";
 import { userRoutes } from "./routes/users.ts";
 import { wantedRoutes } from "./routes/wanted.ts";
@@ -84,6 +85,7 @@ export function createApp(options: RequestContextOptions = {}) {
   app.route("/api/v1", emailRoutes);
   app.route("/api/v1", adminRoutes);
   app.route("/", affiliateRoutes);
+  app.route("/", seoRoutes);
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

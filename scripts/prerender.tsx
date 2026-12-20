@@ -2,8 +2,8 @@
  * Build-time pre-rendering (SPEC.md §7.1, M1 scope): renders the landing page
  * into `dist/client/index.html` with its SEO head tags (§7.4), writes
  * `dist/client/_headers` from the same function the Worker uses (§6.5) plus the
- * caching policy for static files (§7.2), and writes `robots.txt` (§7.4; the
- * Sitemap line arrives with the sitemaps in M6, changelog 1.0.1).
+ * caching policy for static files (§7.2), and writes `robots.txt` with the
+ * sitemap location (§7.4).
  * Run after `vite build`: `tsx --tsconfig tsconfig.node.json scripts/prerender.tsx`.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,6 +14,8 @@ import { AppProviders } from "../src/web/app.tsx";
 import { en } from "../src/web/i18n/en.ts";
 import { NOINDEX_PATHS, PRERENDERED_PATHS, routes } from "../src/web/router.tsx";
 import { buildSecurityHeaders } from "../src/worker/middleware/security-headers.ts";
+import { escapeHtml, jsonLd } from "../src/worker/seo/escape.ts";
+import { landingJsonLd } from "../src/worker/seo/jsonld.ts";
 
 const clientDir = fileURLToPath(new URL("../dist/client/", import.meta.url));
 const envFile = fileURLToPath(new URL("../.env", import.meta.url));
@@ -30,45 +32,12 @@ const appDomain = process.env.PRERENDER_APP_DOMAIN ?? builtDomain ?? "localhost:
 const scheme = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(appDomain) ? "http" : "https";
 const origin = `${scheme}://${appDomain}`;
 
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/** JSON for a <script type="application/ld+json"> block; `<` can't close the tag. */
-export function jsonLd(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, "\u003c");
-}
-
 function landingHead(): string {
   const title = en.meta.landingTitle;
   const description = en.meta.landingDescription;
   const url = `${origin}/`;
   const image = `${origin}/og/default.png`;
-  const structured = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: "Shelfdom",
-      url,
-      logo: `${origin}/icons/icon-512.png`,
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Shelfdom",
-      url,
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${origin}/explore?q={search_term_string}`,
-        "query-input": "required name=search_term_string",
-      },
-    },
-  ];
+  const structured = landingJsonLd(origin);
   const meta: Array<[string, string, string]> = [
     ["name", "description", description],
     ["property", "og:title", title],
@@ -123,7 +92,9 @@ function headersFile(): string {
 /** §7.4: allow public pages; disallow the API, affiliate redirects and member routes. */
 export function robotsTxt(): string {
   const disallow = ["/api/", "/go/", ...NOINDEX_PATHS].map((path) => `Disallow: ${path}`);
-  return ["User-agent: *", "Allow: /", ...disallow, ""].join("\n");
+  return ["User-agent: *", "Allow: /", ...disallow, "", `Sitemap: ${origin}/sitemap.xml`, ""].join(
+    "\n",
+  );
 }
 
 async function main(): Promise<void> {

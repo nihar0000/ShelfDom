@@ -36,6 +36,8 @@ export default defineConfig({
           name: "integration-node",
           environment: "node",
           include: ["tests/integration/**/*.test.ts"],
+          // HTMLRewriter and the Cache API exist only in workerd; SEO runs in the workers suite.
+          exclude: ["tests/integration/seo.test.ts"],
           setupFiles: ["tests/integration/setup.ts"],
         },
       },
