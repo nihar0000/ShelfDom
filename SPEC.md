@@ -2664,7 +2664,7 @@ Spelling follows Canadian English (colour, centre, catalogue). Currency is CAD e
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
-| `Cross-Origin-Resource-Policy` | `same-origin` (API responses) |
+| `Cross-Origin-Resource-Policy` | `same-origin`, sent on `/api/` responses only, so shared pages and images still preview on other sites |
 | `X-Frame-Options` | `DENY` |
 
 The header values are produced by one function in `src/worker/middleware/security-headers.ts`. The Worker uses it at runtime, and `scripts/prerender.tsx` writes `dist/client/_headers` from it at build time, so both always match. `img-src` also includes the origin of `COVERS_BASE_URL` when it differs from the production default (local and E2E fake upstream), and `connect-src` includes the Sentry DSN host when set. `upgrade-insecure-requests` is omitted only when the origin is `http://localhost` or `http://127.0.0.1` (local development and E2E), because WebKit (Safari) applies it to localhost and would rewrite the app's own script URLs to `https://`. Staging and production always send the full policy.
@@ -2889,7 +2889,7 @@ No SSR or ISR in v1 (CPU budget, §3.1). Revisit after moving to Workers Paid if
 - Member, auth and admin routes also render `<meta name="robots" content="noindex">` (React 19 document metadata).
 - Gone listings return `410`; hidden or missing entities return `404` with `noindex`.
 
-**Sitemaps:** `/sitemap.xml` is an index of `static.xml` (public static pages and `/explore`), `books-<n>.xml` (works with ≥ 1 active listing or a ready Tale; `lastmod` = latest of listing time and Tale time), `listings-<n>.xml` (active listings) and `profiles-<n>.xml` (public profiles with a listing or a public shelf). At most 5,000 URLs per file, generated from D1 by keyset pagination and cached for 6 hours.
+**Sitemaps:** `/sitemap.xml` is an index of `static.xml` (public static pages and `/explore`), `books-<n>.xml` (works with ≥ 1 active listing or a ready Tale; `lastmod` = latest of listing time and Tale time), `listings-<n>.xml` (active listings) and `profiles-<n>.xml` (public profiles with a listing or a public shelf). At most 5,000 URLs per file, generated from D1 by page number (`LIMIT`/`OFFSET`, so any `<n>` file can be fetched on its own) and cached for 6 hours.
 
 **Search engine setup** (founder tasks at launch): verify the domain in Google Search Console and Bing Webmaster Tools by DNS; submit the sitemap.
 
@@ -2902,7 +2902,7 @@ No SSR or ISR in v1 (CPU budget, §3.1). Revisit after moving to Workers Paid if
 - A redaction function removes keys named `email`, `body`, `token`, `postalCode`, `cookie`, `authorization`, `image` at any depth. A unit test proves it.
 - Workers Logs enabled (`observability.enabled = true`, `head_sampling_rate = 1` initially). Live debugging with `wrangler tail`.
 
-**Error tracking:** Sentry SDKs for the Worker and the browser, active only when `SENTRY_DSN` / `VITE_SENTRY_DSN` is set. `sendDefaultPii: false`; `beforeSend` strips request bodies, cookies and query strings; `release` = git SHA; `environment` = `APP_ENV`; error sampling 100%, trace sampling 5%. React error boundaries on every route render `ErrorState` and report to Sentry.
+**Error tracking:** Sentry SDKs for the Worker and the browser, active only when `SENTRY_DSN` / `VITE_SENTRY_DSN` is set. `dataCollection` turns off every kind of personal data (user info, cookies, headers, bodies, query parameters); `beforeSend` strips request bodies, cookies and query strings; `release` = git SHA; `environment` = `APP_ENV`; error sampling 100%, trace sampling 5%. React error boundaries on every route render `ErrorState` and report to Sentry.
 
 **Dead-letter queue:** `shelfdom-jobs-dlq` is consumed by the same Worker. Each dead message is logged at `error` level (type and IDs only) and creates an admin notification `ops_job_failed`.
 
@@ -3091,7 +3091,7 @@ Runs on every pull request and every push to `main`. All jobs are required check
 | `integration` | `vitest run -c vitest.workers.config.ts` | Test failure |
 | `build` | `vite build`; `scripts/prerender.tsx`; bundle-size check; `wrangler deploy --dry-run --outdir .wrangler/dry` and compressed-size check | Build error, budget exceeded, Worker > 3 MiB compressed |
 | `e2e` | Install browsers; start fake upstream; apply migrations to local D1; seed; `wrangler dev`; `playwright test`; upload traces on failure | Any journey or axe failure |
-| `lighthouse` | `lhci autorun` against the local preview with `lighthouserc.json` assertions | Any PERF-02 threshold missed |
+| `lighthouse` | `pnpm lhci` (`scripts/lighthouse.ts`): Lighthouse CI against the local preview through a Brotli-compressing proxy, as Cloudflare serves it, with `lighthouserc.json` assertions | Any PERF-02 threshold missed |
 
 ### 8.6 Deployment
 
@@ -3124,7 +3124,7 @@ flowchart LR
 | Recovery point objective (RPO) | Minutes with D1 Time Travel (point-in-time restore: 7 days on Free, 30 days on Paid); 24 hours with nightly exports |
 | Recovery time objective (RTO) | ≤ 1 hour |
 
-- **Nightly backup (`backup.yml`, 08:00 UTC):** `wrangler d1 export shelfdom-db --remote --output backup.sql` → gzip → encrypt with `age -r $BACKUP_AGE_RECIPIENT` → upload as artifact `d1-backup-YYYY-MM-DD` (30-day retention). The private key is kept offline by the founder (password manager).
+- **Nightly backup (`backup.yml`, 08:00 UTC):** `wrangler d1 export shelfdom-db --remote --output backup.sql` → gzip → encrypt with `age -r $BACKUP_AGE_RECIPIENT` → upload as artifact `d1-backup-<environment>-YYYY-MM-DD` (30-day retention). The schedule runs only when the GitHub variable `PRODUCTION_LIVE` is `true`; a manual run can target production or staging. The export taken before each deploy is encrypted the same way (staging 7 days, production 30 days). The private key is kept offline by the founder (password manager).
 - **Monthly restore drill:** decrypt the latest backup, import it into `shelfdom-db-staging`, run smoke tests, record the result in `docs/runbooks/restore-database.md`.
 - **Production restore** (runbook): first choice is Time Travel (`wrangler d1 time-travel info shelfdom-db`, then `wrangler d1 time-travel restore shelfdom-db --timestamp=<before incident>`); otherwise import the latest export into a new database and redeploy with the new binding.
 - **Code rollback:** `wrangler rollback [version-id]` is instant and doesn't touch data. Because migrations are backward-compatible, the previous version runs against the current schema; schema problems are fixed forward.
@@ -3295,11 +3295,11 @@ Each milestone is a vertical slice: schema, API, UI and tests for its features s
 **Files**
 - [ ] `scripts/prerender.tsx`, `scripts/generate-vapid-keys.ts`, `scripts/goal-metrics.sql`
 - [ ] `src/worker/routes/seo.ts`; `src/worker/seo/inject.ts`, `jsonld.ts`, `sitemap.ts`, `escape.ts`
-- [ ] `src/web/sw.ts` (precache and runtime caching), PWA configuration in `vite.config.ts`, `src/web/hooks/use-install-prompt.ts`
+- [ ] `src/web/sw.ts` (precache and runtime caching), the precache list written into `sw.js` by `scripts/prerender.tsx`, `src/web/hooks/use-install-prompt.ts`
 - [ ] `src/web/pages/how-it-works.tsx`, `safety.tsx`, `about.tsx`, `terms.tsx`, `privacy.tsx`, `guidelines.tsx`, `contact.tsx`
 - [ ] `.github/workflows/deploy.yml`, `backup.yml`
 - [ ] `docs/runbooks/incident-response.md`, `restore-database.md`, `rollback-release.md`, `rotate-secrets.md`
-- [ ] `docs/legal/terms.md`, `privacy.md`, `guidelines.md` (drafts for lawyer review)
+- [ ] `docs/legal/terms.md`, `privacy.md`, `guidelines.md` (drafts for lawyer review; the legal and content pages render this Markdown)
 - [ ] Tests: `tests/integration/seo.test.ts`, `headers.test.ts`; `tests/e2e/public-pages.spec.ts`, `a11y.spec.ts`, `mobile.spec.ts`
 
 **Acceptance criteria**
@@ -3696,3 +3696,4 @@ The UI shows `message` (from `src/web/i18n/en.ts`, keyed by code). Placeholders 
 | 1.0.7 | 2026-12-18 | M4 approved by the founder, with these amendments found at M4: E-6.3 the seller learns of a withdrawn offer from a system message in the conversation (§13.5 has no `offer_withdrawn` type); §4.7.12 the trade-cancel `note` is validated but not stored (no column in v1); §4.8 the morning job handles at most 25 trade actions per run to stay inside the Free plan limits; §9 M4 the `wanted.match` and `push.send` handlers live in services, dispatched by the queue consumer, instead of separate `jobs/` files. |
 | 1.0.8 | 2026-12-19 | Tale reports (founder decision at M5): the `reports` table also accepts target `tale` (target ID = work ID) with the Tale-only reasons `inaccurate` and `spoiler` (§4.4 enums and DDL, migration `0002_tale_reports.sql`); FR-SAFE-01, FR-TALE-03 and FR-ADMIN-02 say how Tale reports are made and that **Remove content** clears the Tale for rewriting; §4.7.6 the report endpoint accepts a repeat while the member's report is open. |
 | 1.0.9 | 2026-12-19 | M5 amendments, approved by the founder with M5 on 2026-12-19: §6.11.6 the "account deleted" email is sent within `DELETE /me` (the address is replaced in the same request, so a queued job couldn't find it), and `email.send` carries only the digest (§4.8); all of the member's copies become `removed` at deletion, not only listed ones, so none stays `lent` after its loans close; the once-a-day digest guard uses the `daily_counters` key `digest_sent:<userId>` (§4.4.5); FR-ADMIN-02 spells out what **Remove content** does for each target; §7.6 the `ops_budget_warning` check runs in the 15-minute cron, once per budget a day, because the 07:30 UTC maintenance run could only see a day that had barely started. The `crest.*`, `email.send` and `account.purge` handlers live in services, dispatched by `jobs/consumer.ts` (§3.6 tree, §9 M5 files), and the digest tests are part of `privacy.test.ts`. |
+| 1.0.10 | 2026-12-20 | M6 amendments, approved by the founder with M6 on 2026-12-20: §7.4 sitemap files are paged by number (`LIMIT`/`OFFSET`); §7.5 Sentry v11 replaced `sendDefaultPii` with `dataCollection`, every part turned off; §8.7 backup artifacts carry the environment in their name, the pre-deploy export is encrypted, and the nightly schedule waits for `PRODUCTION_LIVE=true`; legal and content pages are written in Markdown; the PWA precache list is produced by `scripts/prerender.tsx` instead of PWA settings in `vite.config.ts`; PERF-02 is measured through a local Brotli-compressing proxy (`scripts/lighthouse.ts`); §6.5 `Cross-Origin-Resource-Policy` is sent on API responses only. |
