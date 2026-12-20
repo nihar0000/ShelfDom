@@ -2,3 +2,9 @@ onlyBuiltDependencies:
   - "@biomejs/biome"
   - esbuild
   - workerd
+
+# @sentry/cloudflare 11 lists Sentry's build plugins (sharp, lightningcss, glob, the
+# FSL-licensed sentry CLI) only for its optional /vite entry, which this app never
+# imports. Leaving them out keeps every production licence on the §6.12 allowlist.
+overrides:
+  "@sentry/bundler-plugins": "-"

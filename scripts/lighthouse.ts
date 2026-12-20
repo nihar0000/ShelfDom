@@ -36,7 +36,7 @@ function stop(child: ChildProcess) {
   if (child.pid === undefined) return;
   // The shell's children (tsx, vite, workerd) go too.
   if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
-  else process.kill(-child.pid, "SIGTERM");
+  else if (child.exitCode === null) process.kill(-child.pid, "SIGTERM");
 }
 
 async function waitFor(url: string) {
