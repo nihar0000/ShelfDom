@@ -5,6 +5,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { unstable_readConfig } from "wrangler";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 const fromRoot = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -23,6 +24,23 @@ export function appVersion(): string {
     }
   }
   return `${pkg.version}+${sha}`;
+}
+
+/**
+ * Deployment facts for static pages (`src/web/lib/site.ts`), read from the
+ * wrangler.jsonc environment being built so pages match the Worker's config.
+ */
+export function siteInfo(env: string | undefined) {
+  const vars = unstable_readConfig({
+    config: fromRoot("./wrangler.jsonc"),
+    ...(env ? { env } : {}),
+  }).vars as Record<string, string>;
+  return {
+    appDomain: vars.APP_DOMAIN,
+    mailingAddress: vars.CONTACT_MAILING_ADDRESS,
+    termsVersion: vars.LEGAL_TERMS_VERSION,
+    privacyVersion: vars.LEGAL_PRIVACY_VERSION,
+  };
 }
 
 /** Only Inter 400 and Almendra 400 are preloaded (§5.2.2, PERF-03: at most 2). */
@@ -70,6 +88,7 @@ export default defineConfig(({ mode }) => {
     envDir: projectRoot,
     define: {
       __APP_VERSION__: JSON.stringify(appVersion()),
+      __SITE__: JSON.stringify(siteInfo(process.env.CLOUDFLARE_ENV)),
     },
     plugins: [
       react(),

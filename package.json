@@ -11,8 +11,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && tsx --tsconfig tsconfig.node.json scripts/prerender.tsx",
-    "build:staging": "vite build --mode staging && tsx --tsconfig tsconfig.node.json scripts/prerender.tsx",
+    "build": "vite build && tsx --tsconfig tsconfig.node.json --import ./scripts/raw-import-hooks.mjs scripts/prerender.tsx",
+    "build:staging": "vite build --mode staging && tsx --tsconfig tsconfig.node.json --import ./scripts/raw-import-hooks.mjs scripts/prerender.tsx",
     "deploy:staging": "pnpm build:staging && wrangler deploy --config dist/shelfdom/wrangler.json",
     "preview": "vite preview",
     "lint": "biome check .",

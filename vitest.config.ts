@@ -11,7 +11,15 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  define: { __APP_VERSION__: JSON.stringify("0.0.0-test") },
+  define: {
+    __APP_VERSION__: JSON.stringify("0.0.0-test"),
+    __SITE__: JSON.stringify({
+      appDomain: "localhost:5173",
+      mailingAddress: "PO Box 0000, Toronto, ON  A1A 1A1",
+      termsVersion: "2026-12-01",
+      privacyVersion: "2026-12-01",
+    }),
+  },
   test: {
     projects: [
       {

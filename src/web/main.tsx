@@ -6,12 +6,24 @@
 import "./styles/base.css";
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, matchRoutes } from "react-router";
 import { App } from "./app.tsx";
 import { routes } from "./router.tsx";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Missing #root element");
+
+const prerendered = container.dataset.prerendered === window.location.pathname;
+if (prerendered) {
+  // Load lazy route modules before hydrating, so the first render matches the
+  // pre-rendered HTML instead of an empty fallback.
+  await Promise.all(
+    (matchRoutes(routes, window.location) ?? []).map(async ({ route }) => {
+      if (typeof route.lazy !== "function") return;
+      Object.assign(route, { ...(await route.lazy()), lazy: undefined });
+    }),
+  );
+}
 
 const router = createBrowserRouter(routes);
 const app = (
@@ -20,7 +32,7 @@ const app = (
   </StrictMode>
 );
 
-if (container.dataset.prerendered === window.location.pathname) {
+if (prerendered) {
   hydrateRoot(container, app);
 } else {
   container.replaceChildren();

@@ -61,12 +61,12 @@ describe("A11Y-05 route changes", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/about"));
     const heading = await screen.findByRole("heading", {
       level: 1,
-      name: "This page has wandered off the shelf",
+      name: "About Shelfdom",
     });
     await waitFor(() => expect(heading).toHaveFocus());
     await waitFor(() =>
       expect(
-        screen.getByText("Page not found · Shelfdom", { selector: "[aria-live] *, [aria-live]" }),
+        screen.getByText("About Shelfdom · Shelfdom", { selector: "[aria-live] *, [aria-live]" }),
       ).toBeInTheDocument(),
     );
   });

@@ -16,6 +16,22 @@ export const en = {
     landingTitle: "Shelfdom · Scan your shelf. Trade books nearby.",
     landingDescription:
       "Photograph your bookshelf, build a digital library in seconds, and trade books with readers near you in Canada.",
+    /** Meta descriptions of the pre-rendered static pages (§7.4, ≤ 155 characters). */
+    pageDescriptions: {
+      "/how-it-works":
+        "Scan your shelf, choose what to offer, and trade books in person with readers near you. Here's how Shelfdom works.",
+      "/safety":
+        "How to meet safely for a book trade: public places, police safe exchange zones, and never paying in advance.",
+      "/about":
+        "Shelfdom is a home for readers in Canada to catalogue, lend and trade books. Our values, data sources and credits.",
+      "/terms": "The terms that apply when you use Shelfdom to catalogue, lend and trade books.",
+      "/privacy":
+        "What personal information Shelfdom collects, why, how long we keep it, and the choices you have.",
+      "/guidelines":
+        "What can be traded on Shelfdom and how members treat each other: only books, honest listings, respectful trades.",
+      "/contact":
+        "How to reach Shelfdom: general questions, privacy requests and reporting a member.",
+    },
   },
   common: {
     free: "Free",

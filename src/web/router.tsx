@@ -32,6 +32,38 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <LandingPage /> },
           { path: "offline", element: <OfflinePage /> },
+          {
+            path: "how-it-works",
+            lazy: async () => ({
+              Component: (await import("./pages/how-it-works.tsx")).HowItWorksPage,
+            }),
+          },
+          {
+            path: "safety",
+            lazy: async () => ({ Component: (await import("./pages/safety.tsx")).SafetyPage }),
+          },
+          {
+            path: "about",
+            lazy: async () => ({ Component: (await import("./pages/about.tsx")).AboutPage }),
+          },
+          {
+            path: "terms",
+            lazy: async () => ({ Component: (await import("./pages/terms.tsx")).TermsPage }),
+          },
+          {
+            path: "privacy",
+            lazy: async () => ({ Component: (await import("./pages/privacy.tsx")).PrivacyPage }),
+          },
+          {
+            path: "guidelines",
+            lazy: async () => ({
+              Component: (await import("./pages/guidelines.tsx")).GuidelinesPage,
+            }),
+          },
+          {
+            path: "contact",
+            lazy: async () => ({ Component: (await import("./pages/contact.tsx")).ContactPage }),
+          },
           { path: "*", element: <NotFoundPage /> },
         ],
       },
@@ -311,4 +343,13 @@ export const NOINDEX_PATHS = [
 ] as const;
 
 /** Paths pre-rendered to static HTML at build time (§7.1). */
-export const PRERENDERED_PATHS = ["/"] as const;
+export const PRERENDERED_PATHS = [
+  "/",
+  "/how-it-works",
+  "/safety",
+  "/about",
+  "/terms",
+  "/privacy",
+  "/guidelines",
+  "/contact",
+] as const;

@@ -1,10 +1,12 @@
 /**
- * Build-time pre-rendering (SPEC.md §7.1, M1 scope): renders the landing page
- * into `dist/client/index.html` with its SEO head tags (§7.4), writes
+ * Build-time pre-rendering (SPEC.md §7.1): renders the landing page into
+ * `dist/client/index.html` and each static page into `dist/client/<page>.html`,
+ * with their SEO head tags (§7.4), writes
  * `dist/client/_headers` from the same function the Worker uses (§6.5) plus the
  * caching policy for static files (§7.2), and writes `robots.txt` with the
  * sitemap location (§7.4).
- * Run after `vite build`: `tsx --tsconfig tsconfig.node.json scripts/prerender.tsx`.
+ * Run after `vite build` (see the `build` script): `tsx --tsconfig tsconfig.node.json
+ * --import ./scripts/raw-import-hooks.mjs scripts/prerender.tsx`.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,56 +15,80 @@ import { createStaticHandler, createStaticRouter, StaticRouterProvider } from "r
 import { AppProviders } from "../src/web/app.tsx";
 import { en } from "../src/web/i18n/en.ts";
 import { NOINDEX_PATHS, PRERENDERED_PATHS, routes } from "../src/web/router.tsx";
+
+type PrerenderedPath = (typeof PRERENDERED_PATHS)[number];
+
+import type { SiteInfo } from "../src/web/lib/site.ts";
 import { buildSecurityHeaders } from "../src/worker/middleware/security-headers.ts";
-import { escapeHtml, jsonLd } from "../src/worker/seo/escape.ts";
+import { escapeHtml } from "../src/worker/seo/escape.ts";
+import { headTags, type SeoPage } from "../src/worker/seo/head.ts";
 import { landingJsonLd } from "../src/worker/seo/jsonld.ts";
 
 const clientDir = fileURLToPath(new URL("../dist/client/", import.meta.url));
 const envFile = fileURLToPath(new URL("../.env", import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-// Default to the domain of the Worker environment just built (vite build --mode staging
-// selects env.staging), so headers and canonical URLs match where the build deploys.
+// Default to the Worker environment just built (vite build --mode staging selects
+// env.staging), so headers, canonical URLs and page facts match where the build deploys.
 const builtWorkerConfig = fileURLToPath(new URL("../dist/shelfdom/wrangler.json", import.meta.url));
-const builtDomain = existsSync(builtWorkerConfig)
-  ? (JSON.parse(readFileSync(builtWorkerConfig, "utf8")) as { vars?: { APP_DOMAIN?: string } }).vars
-      ?.APP_DOMAIN
-  : undefined;
-const appDomain = process.env.PRERENDER_APP_DOMAIN ?? builtDomain ?? "localhost:5173";
+const builtVars: Record<string, string> = existsSync(builtWorkerConfig)
+  ? ((JSON.parse(readFileSync(builtWorkerConfig, "utf8")) as { vars?: Record<string, string> })
+      .vars ?? {})
+  : {};
+const appDomain = process.env.PRERENDER_APP_DOMAIN ?? builtVars.APP_DOMAIN ?? "localhost:5173";
 const scheme = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(appDomain) ? "http" : "https";
 const origin = `${scheme}://${appDomain}`;
 
-function landingHead(): string {
-  const title = en.meta.landingTitle;
-  const description = en.meta.landingDescription;
-  const url = `${origin}/`;
-  const image = `${origin}/og/default.png`;
-  const structured = landingJsonLd(origin);
-  const meta: Array<[string, string, string]> = [
-    ["name", "description", description],
-    ["property", "og:title", title],
-    ["property", "og:description", description],
-    ["property", "og:url", url],
-    ["property", "og:type", "website"],
-    ["property", "og:image", image],
-    ["property", "og:image:width", "1200"],
-    ["property", "og:image:height", "630"],
-    ["property", "og:site_name", "Shelfdom"],
-    ["property", "og:locale", "en_CA"],
-    ["name", "twitter:card", "summary_large_image"],
-  ];
-  return [
-    `<title>${escapeHtml(title)}</title>`,
-    ...meta.map(([attr, key, value]) => `<meta ${attr}="${key}" content="${escapeHtml(value)}" />`),
-    `<link rel="canonical" href="${escapeHtml(url)}" />`,
-    ...structured.map((item) => `<script type="application/ld+json">${jsonLd(item)}</script>`),
-  ].join("\n    ");
+// The value Vite's `define` bakes into the client bundle (src/web/lib/site.ts).
+(globalThis as { __SITE__?: SiteInfo }).__SITE__ = {
+  appDomain,
+  mailingAddress: builtVars.CONTACT_MAILING_ADDRESS ?? "",
+  termsVersion: builtVars.LEGAL_TERMS_VERSION ?? "",
+  privacyVersion: builtVars.LEGAL_PRIVACY_VERSION ?? "",
+};
+
+const ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#x27;": "'",
+  "&#39;": "'",
+};
+
+/** The page's H1 text from rendered markup (static pages title themselves after it). */
+function headingOf(markup: string, path: string): string {
+  const match = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(markup);
+  if (!match?.[1]) throw new Error(`Pre-rendered ${path} has no <h1>`);
+  return match[1].replace(/<[^>]+>/g, "").replace(/&[#\w]+;/g, (e) => ENTITIES[e] ?? e);
+}
+
+/** §7.4 head tags for a pre-rendered path. */
+function pageHead(path: PrerenderedPath, markup: string): string {
+  const landing = path === "/";
+  const title = landing ? en.meta.landingTitle : `${headingOf(markup, path)} · Shelfdom`;
+  const page: SeoPage = {
+    title,
+    description: landing ? en.meta.landingDescription : en.meta.pageDescriptions[path],
+    canonical: `${origin}${path}`,
+    ogType: "website",
+    image: null,
+    structured: landing ? landingJsonLd(origin) : [],
+    summaryHtml: "",
+  };
+  return `<title>${escapeHtml(title)}</title>${headTags(page, origin)}`;
 }
 
 async function renderPath(path: string): Promise<string> {
   const handler = createStaticHandler(routes);
   const context = await handler.query(new Request(new URL(path, origin)));
   if (context instanceof Response) throw new Error(`Pre-render of ${path} returned a redirect`);
+  // A failed route (for example an unloadable lazy module) must fail the build, not ship its error page.
+  if (context.errors) {
+    throw new Error(
+      `Pre-render of ${path} failed: ${Object.values(context.errors).map(String).join("; ")}`,
+    );
+  }
   const router = createStaticRouter(handler.dataRoutes, context);
   return renderToString(
     <AppProviders>
@@ -108,13 +134,15 @@ async function main(): Promise<void> {
   for (const path of PRERENDERED_PATHS) {
     const markup = await renderPath(path);
     const html = template
-      .replace(/<title>[^<]*<\/title>/, landingHead())
+      .replace(/<title>[^<]*<\/title>/, pageHead(path, markup))
       .replace(
         '<div id="root"></div>',
         `<div id="root" data-prerendered="${path}">${markup}</div>`,
       );
-    writeFileSync(templatePath, html);
-    console.log(`prerendered ${path} -> dist/client/index.html`);
+    // Static assets serve /terms from terms.html without a redirect (auto-trailing-slash).
+    const file = path === "/" ? "index.html" : `${path.slice(1)}.html`;
+    writeFileSync(`${clientDir}${file}`, html);
+    console.log(`prerendered ${path} -> dist/client/${file}`);
   }
   writeFileSync(`${clientDir}_headers`, headersFile());
   console.log("wrote dist/client/_headers");
