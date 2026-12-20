@@ -1,0 +1,123 @@
+# Deployment (SPEC.md §8.6). Staging deploys after CI passes on main; production
+# deploys on a v*.*.* tag once approved in the `production` GitHub Environment.
+# Each release: encrypted database export → migrations → deploy → smoke tests,
+# with an automatic `wrangler rollback` when the smoke tests fail.
+#
+# Needs, per GitHub Environment (`staging`, `production`):
+#   secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BACKUP_AGE_RECIPIENT (§6.8:
+#   the public half of the founder's age key, §8.7)
+# and, for the browser error tracking build, the optional variable VITE_SENTRY_DSN.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never two deploys of one environment at once; a newer one waits, it doesn't cancel.
+  group: deploy-${{ github.event_name == 'push' && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ENV: staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The commit CI passed, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get install -y age
+      - name: Export the database (encrypted)
+        env:
+          RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: |
+          pnpm exec wrangler d1 export shelfdom-db-staging --remote --env staging --output backup.sql
+          gzip -9 backup.sql
+          age -r "$RECIPIENT" -o backup.sql.gz.age backup.sql.gz
+          rm backup.sql.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: d1-staging-predeploy-${{ github.run_id }}
+          path: backup.sql.gz.age
+          retention-days: 7
+      - run: pnpm exec wrangler d1 migrations apply shelfdom-db-staging --remote --env staging
+      - run: pnpm build:staging
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      - id: deploy
+        run: pnpm exec wrangler deploy --config dist/shelfdom/wrangler.json
+      - name: Smoke tests
+        run: pnpm exec tsx --tsconfig tsconfig.node.json scripts/smoke-test.ts "$(node -p "require('./dist/shelfdom/wrangler.json').vars.APP_ORIGIN")"
+      - name: Roll back on failure
+        if: failure() && steps.deploy.outcome == 'success'
+        env:
+          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: pnpm exec wrangler rollback --env staging --yes --message "Smoke tests failed for ${DEPLOYED_SHA::7}"
+
+  production:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # Manual approval: required reviewers on the `production` environment (§8.6).
+    environment: production
+    permissions:
+      contents: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ENV: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get install -y age
+      - name: Export the database (encrypted)
+        env:
+          RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: |
+          pnpm exec wrangler d1 export shelfdom-db --remote --env production --output backup.sql
+          gzip -9 backup.sql
+          age -r "$RECIPIENT" -o backup.sql.gz.age backup.sql.gz
+          rm backup.sql.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: d1-production-predeploy-${{ github.ref_name }}
+          path: backup.sql.gz.age
+          retention-days: 30
+      - run: pnpm exec wrangler d1 migrations apply shelfdom-db --remote --env production
+      - run: pnpm build
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      - id: deploy
+        run: pnpm exec wrangler deploy --config dist/shelfdom/wrangler.json
+      - name: Smoke tests
+        run: pnpm exec tsx --tsconfig tsconfig.node.json scripts/smoke-test.ts "$(node -p "require('./dist/shelfdom/wrangler.json').vars.APP_ORIGIN")"
+      - name: Roll back on failure
+        if: failure() && steps.deploy.outcome == 'success'
+        run: pnpm exec wrangler rollback --env production --yes --message "Smoke tests failed for ${GITHUB_REF_NAME}"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
