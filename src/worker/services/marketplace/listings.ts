@@ -118,7 +118,7 @@ function toListing(
     condition: copy.condition ?? "good",
     sellerNotes: copy.sellerNotes,
     seller: toUserPublic(row.seller, row.stat ?? undefined),
-    areaLabel: `${areaLabel(copy.ownerFsa) ?? copy.ownerFsa} area`,
+    areaLabel: areaLabel(copy.ownerFsa) ?? `${copy.ownerFsa} area`,
     distanceKm: distance === null ? null : Math.round(distance * 10) / 10,
     listedAt: toIso(copy.listedAt ?? copy.createdAt),
     savedByMe: state.saved.has(copy.id),

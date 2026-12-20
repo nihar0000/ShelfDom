@@ -65,6 +65,7 @@ describe("GET /listings", () => {
     const first = page.items[0];
     expect(first?.distanceKm).toBeCloseTo(2, 0);
     expect(first?.areaLabel).toMatch(/ area$/);
+    expect(first?.areaLabel).not.toMatch(/ area area$/);
     expect(first?.currency).toBe("CAD");
     expect(first?.seller.handle).toBe(near.handle);
 
