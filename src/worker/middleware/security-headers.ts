@@ -97,17 +97,22 @@ interface HeaderBindings {
 }
 
 /**
- * Applies the API header set to every Worker response, and the §4.6 default
+ * Applies the §6.5 headers to every Worker response (plus `Cross-Origin-Resource-Policy`
+ * under `/api/`), and the §4.6 default
  * `Cache-Control: private, no-store` unless a route chose a public policy.
  */
 export function securityHeaders(): MiddlewareHandler<HeaderBindings> {
   return async (c, next) => {
     await next();
-    const headers = buildApiSecurityHeaders({
+    const options = {
       appOrigin: c.env?.APP_ORIGIN ?? null,
       coversBaseUrl: c.env?.COVERS_BASE_URL ?? null,
       sentryDsn: c.env?.SENTRY_DSN ?? null,
-    });
+    };
+    // Pages the Worker renders (SEO routes, §7.4) match the static `_headers` set.
+    const headers = c.req.path.startsWith("/api/")
+      ? buildApiSecurityHeaders(options)
+      : buildSecurityHeaders(options);
     // A route may tighten Referrer-Policy (`/go` sends `no-referrer`, §4.7.17).
     const referrer = c.res.headers.get("Referrer-Policy");
     for (const [name, value] of Object.entries(headers)) c.res.headers.set(name, value);
