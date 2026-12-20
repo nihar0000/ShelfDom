@@ -27,10 +27,13 @@ const E2E_VARS: Record<string, string> = {
   GEMINI_BASE_URL: "http://localhost:9100",
   GEMINI_API_KEY: "e2e-gemini-key",
   OPEN_LIBRARY_BASE_URL: "http://localhost:9100",
-  // M5: Wikipedia stand-in for Tales, and one admin per browser project (E2E-08).
+  // M5: Wikipedia stand-in for Tales. Admins per browser project: E2E-08's, and one per
+  // theme for the E2E-11 sweep (separate addresses keep each under the sign-in email limit).
   WIKIPEDIA_BASE_URL: "http://localhost:9100",
   ADMIN_EMAILS: ["chromium", "firefox", "webkit"]
-    .map((browser) => `e2e-admin-${browser}@example.com`)
+    .flatMap((browser) =>
+      ["", "-light", "-dark"].map((suffix) => `e2e-admin-${browser}${suffix}@example.com`),
+    )
     .join(","),
 };
 

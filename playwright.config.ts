@@ -16,6 +16,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
+  // One local workerd serves every worker; past 4 in parallel, WebKit journeys time out.
+  ...(process.env.CI ? {} : { workers: 4 }),
   // One local workerd and SQLite file serve all three browsers in parallel; API
   // reads can queue behind sign-in writes for a few seconds.
   expect: { timeout: 10_000 },
